@@ -71,22 +71,10 @@ training:
   tf32: true
 
 # --- DeepSpeed配置 ---
-# 由于平台GPU池较大，推荐使用Zero-3
+# 由于平台GPU池较大，推荐使用 stage: 3
 deepspeed:
   enabled: true
-  zero_stage: 3
-
-  zero3:
-    prefetch_bucket_size: "auto"
-    param_persistence_threshold: "auto"
-    max_live_parameters: 1e9
-    max_reuse_distance: 1e9
-    gather_16bit_weights_on_model_save: true
-
-  overlap_comm: true
-  contiguous_gradients: true
-  sub_group_size: 1e9
-  steps_per_print: 2000
+  stage: 3
 
 # --- 日志配置 ---
 logging:

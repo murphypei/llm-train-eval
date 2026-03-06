@@ -7,3 +7,6 @@ output
 *.jsonl
 *.json
 *.parquet
+
+# deepspeed 配置文件
+!deepspeed_zero*

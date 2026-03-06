@@ -139,55 +139,22 @@ class AutoModelHandler:
         return handler_class(config)
 
 
-def generate_deepspeed_config(ds_config: DeepSpeedConfig, training_config: TrainingConfig) -> Dict[str, Any]:
-    """生成DeepSpeed配置字典"""
-
-    config = {
-        "bf16": {"enabled": "auto" if training_config.bf16 else False},
-        "fp16": {"enabled": "auto" if training_config.fp16 else False},
-        "optimizer": {
-            "type": "AdamW",
-            "params": {
-                "lr": "auto",
-                "betas": "auto",
-                "eps": "auto",
-                "weight_decay": "auto",
-            },
-        },
-        "scheduler": {
-            "type": "WarmupDecayLR" if ds_config.zero_stage == 3 else "WarmupLR",
-            "params": {
-                "total_num_steps": "auto",
-                "warmup_min_lr": "auto",
-                "warmup_max_lr": "auto",
-                "warmup_num_steps": "auto",
-            },
-        },
-        "zero_optimization": {
-            "stage": ds_config.zero_stage,
-            "overlap_comm": ds_config.overlap_comm,
-            "contiguous_gradients": ds_config.contiguous_gradients,
-            "reduce_bucket_size": "auto",
-            "sub_group_size": ds_config.sub_group_size,
-        },
-        "gradient_accumulation_steps": "auto",
-        "gradient_clipping": "auto",
-        "steps_per_print": ds_config.steps_per_print,
-        "train_batch_size": "auto",
-        "train_micro_batch_size_per_gpu": "auto",
-        "wall_clock_breakdown": False,
-    }
-
-    # Zero-3特定设置
-    if ds_config.zero_stage == 3:
-        config["zero_optimization"].update(
-            {
-                "stage3_prefetch_bucket_size": ds_config.prefetch_bucket_size,
-                "stage3_param_persistence_threshold": ds_config.param_persistence_threshold,
-                "stage3_max_live_parameters": ds_config.max_live_parameters,
-                "stage3_max_reuse_distance": ds_config.max_reuse_distance,
-                "stage3_gather_16bit_weights_on_model_save": ds_config.gather_16bit_weights_on_model_save,
-            }
-        )
-
+def load_deepspeed_config(config_path: str) -> Dict[str, Any]:
+    """从JSON文件加载DeepSpeed配置"""
+    with open(config_path, "r", encoding="utf-8") as f:
+        config = json.load(f)
+    logging.info(f"从文件加载DeepSpeed配置: {config_path}")
     return config
+
+
+def generate_deepspeed_config(ds_config: DeepSpeedConfig, training_config: TrainingConfig) -> Dict[str, Any]:
+    """根据 stage 从 ds_configs/ 目录加载对应的 DeepSpeed 配置"""
+    # 获取 ds_configs 目录路径（与 model_utils.py 同级）
+    ds_configs_dir = os.path.join(os.path.dirname(__file__), "ds_configs")
+    config_file = f"deepspeed_zero{ds_config.stage}.json"
+    config_path = os.path.join(ds_configs_dir, config_file)
+
+    if not os.path.exists(config_path):
+        raise FileNotFoundError(f"DeepSpeed配置文件不存在: {config_path}")
+
+    return load_deepspeed_config(config_path)

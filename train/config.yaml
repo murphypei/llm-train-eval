@@ -137,46 +137,15 @@ training:
   tf32: true
 
 # --- DeepSpeed配置 ---
+# 根据 stage 自动从 ds_configs/ 目录加载对应配置文件:
+#   stage=1 -> ds_configs/deepspeed_zero1.json  # ZeRO-1, 数据并行
+#   stage=2 -> ds_configs/deepspeed_zero2.json  # ZeRO-2, 梯度分区
+#   stage=3 -> ds_configs/deepspeed_zero3.json  # ZeRO-3, 参数分区(大模型推荐)
 deepspeed:
   # 启用DeepSpeed ZeRO优化
   enabled: true
-
-  # ZeRO阶段（1、2或3）
-  # 阶段1：优化器状态在GPU间分区
-  # 阶段2：优化器状态 + 梯度分区
-  # 阶段3：优化器状态 + 梯度 + 参数分区
-  zero_stage: 3
-
-  # Zero-3特定设置（阶段1/2时忽略）
-  zero3:
-    # 连续参数缓冲区预取大小
-    prefetch_bucket_size: "auto"
-
-    # 小于此值的参数不分区（减少通信）
-    param_persistence_threshold: "auto"
-
-    # GPU内存中驻留的最大参数数量
-    max_live_parameters: 1e9
-
-    # 参数在内存中保持的最大重用距离
-    max_reuse_distance: 1e9
-
-    # 保存模型时收集16位权重（HF检查点格式需要）
-    gather_16bit_weights_on_model_save: true
-
-  # 通信优化设置
-
-  # 通信与计算重叠
-  overlap_comm: true
-
-  # 使用连续内存存储梯度
-  contiguous_gradients: true
-
-  # 梯度归约的子组大小
-  sub_group_size: 1e9
-
-  # 每N步打印DeepSpeed状态（0禁用）
-  steps_per_print: 2000
+  # 选择ZeRO阶段 (1, 2 或 3)
+  stage: 3
 
 # --- 日志配置 ---
 logging:

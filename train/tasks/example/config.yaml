@@ -69,10 +69,15 @@ training:
   tf32: true
 
 # --- DeepSpeed配置 ---
-# 单卡测试时关闭 DeepSpeed
+# 根据 stage 自动从 ds_configs/ 目录加载对应配置文件:
+#   stage=1 -> ds_configs/deepspeed_zero1.json  # ZeRO-1, 数据并行
+#   stage=2 -> ds_configs/deepspeed_zero2.json  # ZeRO-2, 梯度切片
+#   stage=3 -> ds_configs/deepspeed_zero3.json  # ZeRO-3, 参数切片(大模型推荐)
 deepspeed:
+  # 单卡测试时关闭 DeepSpeed
   enabled: false
-  zero_stage: 0
+  # 选择ZeRO阶段 (1, 2 或 3)
+  # stage: 3
 
 # --- 日志配置 ---
 logging:
@@ -115,6 +120,6 @@ distributed:
 # 1. 更换更大的模型: name_or_path: "Qwen/Qwen2.5-7B-Instruct"
 # 2. 增加训练轮数: num_epochs: 3
 # 3. 增大 batch size: per_device_batch_size: 2
-# 4. 启用 DeepSpeed: enabled: true, zero_stage: 2
+# 4. 启用 DeepSpeed: enabled: true, stage: 2
 # 5. 多卡训练: torchrun --nproc_per_node=4 train.py --config config.yaml
 #

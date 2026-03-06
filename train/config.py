@@ -71,23 +71,16 @@ class TrainingConfig:
 
 @dataclass
 class DeepSpeedConfig:
-    """DeepSpeed配置"""
+    """DeepSpeed配置
+
+    根据 stage 自动从 ds_configs/ 目录加载对应配置文件:
+    - stage=1 -> ds_configs/deepspeed_zero1.json
+    - stage=2 -> ds_configs/deepspeed_zero2.json
+    - stage=3 -> ds_configs/deepspeed_zero3.json
+    """
 
     enabled: bool = field(default=True)
-    zero_stage: int = field(default=3)
-
-    # Zero-3特定配置
-    prefetch_bucket_size: Union[str, int] = field(default="auto")
-    param_persistence_threshold: Union[str, int] = field(default="auto")
-    max_live_parameters: float = field(default=1e9)
-    max_reuse_distance: float = field(default=1e9)
-    gather_16bit_weights_on_model_save: bool = field(default=True)
-
-    # 通用优化
-    overlap_comm: bool = field(default=True)
-    contiguous_gradients: bool = field(default=True)
-    sub_group_size: float = field(default=1e9)
-    steps_per_print: int = field(default=2000)
+    stage: int = field(default=3, metadata={"help": "ZeRO阶段: 1, 2 或 3"})
 
 
 @dataclass
