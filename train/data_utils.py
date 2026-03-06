@@ -101,6 +101,10 @@ class DataCollatorForSupervisedDataset:
     def __call__(self, instances: Sequence[Dict[str, Any]]) -> Dict[str, torch.Tensor]:
         input_ids, labels = tuple([instance[key] for instance in instances] for key in ("input_ids", "labels"))
 
+        # 将列表转换为张量
+        input_ids = [torch.tensor(ids, dtype=torch.long) for ids in input_ids]
+        labels = [torch.tensor(lbl, dtype=torch.long) for lbl in labels]
+
         input_ids = pad_sequence(input_ids, batch_first=True, padding_value=self.tokenizer.pad_token_id)
         labels = pad_sequence(labels, batch_first=True, padding_value=IGNORE_INDEX)
 
