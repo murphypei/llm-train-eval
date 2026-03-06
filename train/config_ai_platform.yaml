@@ -15,32 +15,31 @@ platform: "ai_platform"
 model:
   # 此路径会被BASE_MODEL_PATH环境变量覆盖
   # 仅在环境变量未设置时作为备用
-  name_or_path: "/apps/dat/training/base_model/Baichuan-13B-Base/"
+  name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
 
   # SFT对话模板类型
-  sft_type: "alpaca"
+  sft_type: "qwen3"
 
   # 最大序列长度
-  max_length: 4096
+  max_length: 2048
 
-  # 模型优化选项
-  optimization:
-    use_flash_attention: true
-    use_fused_rms_norm: true
-    gradient_checkpointing: false
-    use_moe_parallel: false
-    use_pack_qkv_mlp: false
+  # 优化选项
+  use_flash_attention: false
+  use_fused_rms_norm: false
+  gradient_checkpointing: false
+  use_moe_parallel: false
+  use_pack_qkv_mlp: false
 
 # --- 数据配置 ---
 data:
   # 训练数据路径（可通过平台UI的数据配置覆盖）
-  train_path: "/apps/dat/training/datasets/train.json"
+  train_path: "/home/llms/code/llm-train-eval/train/tasks/example/gutenberg_sft.jsonl"
 
   # 评估数据（可选）
   eval_path: null
 
   # 数据缓存目录（会被DATA_CACHE_DIR环境变量覆盖）
-  cache_dir: "./data_cache"
+  cache_dir: "/home/llms/.cache/data_cache"
 
   # 预处理工作进程数
   preprocessing_num_workers: 16
@@ -100,7 +99,7 @@ logging:
   # 平台WandB配置
   # 项目名称会被MODEL_NAME环境变量覆盖
   wandb:
-    enabled: false  # 设为true启用WandB
+    enabled: true  # 设为true启用WandB
     project: "sft-training"
     entity: "vip"
     base_url: "http://gd18-llm-002-wandb.vip.vip.com"
