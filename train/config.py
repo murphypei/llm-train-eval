@@ -135,9 +135,15 @@ class TrainConfig:
     logging: LoggingConfig = field(default_factory=LoggingConfig)
     distributed: DistributedConfig = field(default_factory=DistributedConfig)
 
+    # 内部使用：配置文件所在目录
+    _config_dir: str = field(default="", repr=False)
+
     @classmethod
     def from_yaml(cls, yaml_path: str) -> "TrainConfig":
         """从YAML文件加载配置"""
+        # 获取配置文件所在目录的绝对路径
+        config_dir = os.path.abspath(os.path.dirname(yaml_path))
+
         with open(yaml_path, "r", encoding="utf-8") as f:
             config_dict = yaml.safe_load(f)
 
@@ -157,16 +163,54 @@ class TrainConfig:
                         kwargs[key] = value
             return cls(**kwargs)
 
-        return _create_dataclass(cls, config_dict)
+        config = _create_dataclass(cls, config_dict)
+        config._config_dir = config_dir
+        return config
+
+    def resolve_paths(self):
+        """将相对路径解析为相对于配置文件的绝对路径"""
+        if not self._config_dir:
+            return
+
+        def _is_absolute(path: str) -> bool:
+            """检查路径是否为绝对路径"""
+            if not path:
+                return True  # 空路径不处理
+            return os.path.isabs(path) or path.startswith("/") or path.startswith("~")
+
+        def _resolve(path: str) -> str:
+            """将相对路径转为绝对路径"""
+            if _is_absolute(path):
+                return path
+            return os.path.join(self._config_dir, path)
+
+        # 解析数据路径
+        if self.data.train_path:
+            self.data.train_path = _resolve(self.data.train_path)
+        if self.data.eval_path:
+            self.data.eval_path = _resolve(self.data.eval_path)
+        if self.data.cache_dir:
+            self.data.cache_dir = _resolve(self.data.cache_dir)
+
+        # 解析日志和输出路径
+        if self.logging.output_dir:
+            self.logging.output_dir = _resolve(self.logging.output_dir)
+        if self.logging.tensorboard_dir:
+            self.logging.tensorboard_dir = _resolve(self.logging.tensorboard_dir)
+
+        logging.info(f"路径解析完成，配置目录: {self._config_dir}")
+        logging.info(f"  训练数据: {self.data.train_path}")
+        logging.info(f"  缓存目录: {self.data.cache_dir}")
+        logging.info(f"  输出目录: {self.logging.output_dir}")
 
     def to_dict(self) -> Dict[str, Any]:
         """将配置转换为字典"""
         return asdict(self)
 
     def apply_platform_overrides(self):
-        """应用平台特定的环境变量覆盖"""
+        """应用平台特定的环境变量覆盖（在resolve_paths之后调用）"""
         if self.platform == "ai_platform":
-            # AI平台环境变量
+            # AI平台环境变量（这些应该是绝对路径，直接覆盖）
             env_mappings = {
                 "model.name_or_path": "BASE_MODEL_PATH",
                 "logging.output_dir": "DATA_OUTPUT_DIR",

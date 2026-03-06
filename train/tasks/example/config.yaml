@@ -26,12 +26,12 @@ model:
 # --- 数据配置 ---
 data:
   # 使用下载好的数据集
-  train_path: "tasks/example/gutenberg_sft.jsonl"
+  train_path: "gutenberg_sft.jsonl"
 
   # 测试时可以不设置评估集
   eval_path: null
 
-  cache_dir: " /home/llms/.cache/data_cache"
+  cache_dir: "/home/llms/.cache/data_cache"
   preprocessing_num_workers: 4
 
   concat_to_max_length: false
@@ -76,7 +76,7 @@ deepspeed:
 
 # --- 日志配置 ---
 logging:
-  output_dir: "./outputs_test"
+  output_dir: "output"
   log_level: "info"
   report_to: "tensorboard"
   wandb:

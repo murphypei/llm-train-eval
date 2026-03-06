@@ -115,11 +115,9 @@ class AutoModelHandler:
         if "deepseek" in model_name or "deepseek" in model_type:
             logging.info("use deepseek model handler")
             return "deepseek"
-        elif "qwen3" in model_name or ("qwen" in model_name and "qwen2" not in model_name):
-            # Qwen3使用qwen3 handler
-            if "qwen3" in model_name or config.get("num_hidden_layers", 0) >= 40:
-                logging.info("use qwen3 model handler")
-                return "qwen3"
+        elif "qwen3" in model_name or "qwen3" in model_type:
+            logging.info("use qwen3 model handler")
+            return "qwen3"
 
         # 默认使用qwen3
         logging.warning(f"未知模型类型'{model_type}'，使用Qwen3处理器")

@@ -343,6 +343,9 @@ def main():
     # 加载配置
     config = TrainConfig.from_yaml(args.config)
 
+    # 解析相对路径（相对于配置文件所在目录）
+    config.resolve_paths()
+
     # 从环境变量覆盖（如分布式）
     if "WORLD_SIZE" in os.environ:
         config.distributed.nnodes = int(os.environ.get("WORLD_SIZE", 1))
