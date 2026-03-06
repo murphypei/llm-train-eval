@@ -1,0 +1,120 @@
+# ==========================================
+# 测试配置文件 - 用于快速验证训练流程
+# ==========================================
+# 使用小模型和少量数据快速测试训练是否可行
+
+platform: "local"
+
+# --- 模型配置 ---
+model:
+  # 使用小模型进行快速测试 (0.5B 参数)
+  name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
+
+  # 数据集是对话格式，使用 qwen3 模板
+  sft_type: "qwen3"
+
+  # 测试时可以用较小的长度
+  max_length: 2048
+
+  # 优化选项
+  use_flash_attention: true
+  use_fused_rms_norm: false
+  gradient_checkpointing: false
+  use_moe_parallel: false
+  use_pack_qkv_mlp: false
+
+# --- 数据配置 ---
+data:
+  # 使用下载好的数据集
+  train_path: "tasks/example/gutenberg_sft.jsonl"
+
+  # 测试时可以不设置评估集
+  eval_path: null
+
+  cache_dir: " /home/llms/.cache/data_cache"
+  preprocessing_num_workers: 4
+
+  concat_to_max_length: false
+  mix_up_epochs: false
+  share_kv_cache: false
+
+# --- 训练配置 ---
+training:
+  seed: 42
+
+  # 只跑 1 轮用于测试
+  num_epochs: 1
+
+  # 单卡小 batch
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 2
+
+  learning_rate: 5.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  lr_scheduler: "cosine"
+
+  # 或者设置最大步数，快速结束
+  max_steps: 50
+
+  # 频繁保存和日志，方便观察
+  save_steps: 25
+  save_total_limit: 2
+  logging_steps: 5
+  eval_steps: 25
+
+  # 精度设置
+  fp16: false
+  bf16: true
+  tf32: true
+
+# --- DeepSpeed配置 ---
+# 单卡测试时关闭 DeepSpeed
+deepspeed:
+  enabled: false
+  zero_stage: 0
+
+# --- 日志配置 ---
+logging:
+  output_dir: "./outputs_test"
+  log_level: "info"
+  report_to: "tensorboard"
+  wandb:
+    enabled: false
+    project: "sft-test"
+    entity: ""
+    base_url: ""
+    api_key: ""
+  tensorboard_dir: null
+
+# --- 分布式训练配置 ---
+distributed:
+  nnodes: 1
+  nproc_per_node: 1
+  node_rank: 0
+  master_addr: "localhost"
+  master_port: 12375
+
+# ==========================================
+# 测试命令
+# ==========================================
+#
+# 1. 切换到 train 目录:
+#    cd /Users/murphy01.pei/workspace/code/llm-train-eval/train
+#
+# 2. 运行训练:
+#    python train.py --config config_test.yaml
+#
+# 3. 查看 TensorBoard:
+#    tensorboard --logdir=./outputs_test
+#
+# ==========================================
+# 如果测试通过，可以修改以下配置进行正式训练:
+# ==========================================
+#
+# 1. 更换更大的模型: name_or_path: "Qwen/Qwen2.5-7B-Instruct"
+# 2. 增加训练轮数: num_epochs: 3
+# 3. 增大 batch size: per_device_batch_size: 2
+# 4. 启用 DeepSpeed: enabled: true, zero_stage: 2
+# 5. 多卡训练: torchrun --nproc_per_node=4 train.py --config config.yaml
+#
