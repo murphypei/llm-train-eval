@@ -1,0 +1,6 @@
+.train_venv
+.eval_venv
+.venv
+.claude
+logs
+output

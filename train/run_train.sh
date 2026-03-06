@@ -3,14 +3,14 @@
 # LLM训练启动脚本
 #
 # 用法:
-#   ./run_train.sh <任务名称> [选项]
+#   ./run_train.sh --task <任务名称> [选项]
 #
 # 示例:
-#   ./run_train.sh my-task                    # 使用所有可用GPU
-#   ./run_train.sh my-task --devices 0        # 指定使用GPU 0
-#   ./run_train.sh my-task --devices 0,1,2    # 指定使用GPU 0,1,2
-#   ./run_train.sh my-task --devices 0,3      # 指定使用GPU 0和3
-#   ./run_train.sh my-task --platform ai      # 在AI平台运行
+#   ./run_train.sh --task my-task                    # 使用所有可用GPU
+#   ./run_train.sh --task my-task --devices 0        # 指定使用GPU 0
+#   ./run_train.sh --task my-task --devices 0,1,2    # 指定使用GPU 0,1,2
+#   ./run_train.sh --task my-task --devices 0,3      # 指定使用GPU 0和3
+#   ./run_train.sh --task my-task --platform ai      # 在AI平台运行
 #
 
 set -e
@@ -24,21 +24,19 @@ show_help() {
     cat << EOF
 LLM训练启动脚本
 
-用法: ./run_train.sh <任务名称> [选项]
-
-参数:
-    任务名称              tasks/目录下的任务文件夹名
+用法: ./run_train.sh --task <任务名称> [选项]
 
 选项:
+    --task NAME          任务名称 (tasks/目录下的任务文件夹名)
     --devices IDS        指定GPU设备ID,如 "0" 或 "0,1,2" (默认: 自动检测所有)
     --platform TYPE      平台类型: local 或 ai (默认: local)
     --help, -h           显示此帮助信息
 
 示例:
-    ./run_train.sh qwen3-sft                    # 使用所有可用GPU
-    ./run_train.sh qwen3-sft --devices 0        # 使用GPU 0
-    ./run_train.sh qwen3-sft --devices 0,1,2    # 使用GPU 0,1,2
-    ./run_train.sh qwen3-sft --platform ai      # AI平台模式
+    ./run_train.sh --task qwen3-sft                    # 使用所有可用GPU
+    ./run_train.sh --task qwen3-sft --devices 0        # 使用GPU 0
+    ./run_train.sh --task qwen3-sft --devices 0,1,2    # 使用GPU 0,1,2
+    ./run_train.sh --task qwen3-sft --platform ai      # AI平台模式
 
 EOF
 }
@@ -54,6 +52,10 @@ while [[ $# -gt 0 ]]; do
             show_help
             exit 0
             ;;
+        --task)
+            TASK_NAME="$2"
+            shift 2
+            ;;
         --devices)
             DEVICES="$2"
             shift 2
@@ -68,14 +70,9 @@ while [[ $# -gt 0 ]]; do
             exit 1
             ;;
         *)
-            if [[ -z "$TASK_NAME" ]]; then
-                TASK_NAME="$1"
-            else
-                echo "错误: 多余参数 $1"
-                show_help
-                exit 1
-            fi
-            shift
+            echo "错误: 多余参数 $1"
+            show_help
+            exit 1
             ;;
     esac
 done
