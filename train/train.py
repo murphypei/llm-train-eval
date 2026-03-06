@@ -219,6 +219,15 @@ class LLMTrainer:
                 json.dump(ds_dict, f, indent=2)
             deepspeed_config = ds_path
 
+        # 计算 warmup_steps（避免 warmup_ratio 弃用警告）
+        total_steps = self.config.training.max_steps
+        if total_steps <= 0:
+            # 估算步数：数据集大小 / batch_size / gradient_accumulation * epochs
+            # 这里先用 ratio 计算，稍后在训练开始后调整
+            warmup_steps = 0
+        else:
+            warmup_steps = int(total_steps * self.config.training.warmup_ratio)
+
         args = HFTrainingArguments(
             output_dir=output_dir,
             num_train_epochs=self.config.training.num_epochs,
@@ -227,7 +236,7 @@ class LLMTrainer:
             gradient_accumulation_steps=self.config.training.gradient_accumulation_steps,
             learning_rate=self.config.training.learning_rate,
             weight_decay=self.config.training.weight_decay,
-            warmup_ratio=self.config.training.warmup_ratio,
+            warmup_steps=warmup_steps,
             lr_scheduler_type=self.config.training.lr_scheduler,
             max_steps=self.config.training.max_steps if self.config.training.max_steps > 0 else -1,
             logging_steps=self.config.training.logging_steps,
@@ -285,7 +294,6 @@ class LLMTrainer:
         # 创建训练器
         self.trainer = Trainer(
             model=self.model,
-            tokenizer=self.tokenizer,
             args=training_args,
             callbacks=callbacks,
             **data_module,
