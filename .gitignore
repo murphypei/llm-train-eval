@@ -4,3 +4,6 @@
 .claude
 logs
 output
+*.jsonl
+*.json
+*.parquet
