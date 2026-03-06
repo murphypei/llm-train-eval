@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Sequence
 import torch
 import transformers
 from config import DataConfig, ModelConfig
-from datasets import Dataset, load_dataset
+from datasets import Dataset, load_dataset, load_from_disk
 from torch.nn.utils.rnn import pad_sequence
 
 # ============================================================================
@@ -210,33 +210,44 @@ Share KV cache: {self.config.share_kv_cache}
     def load_dataset(self, data_path: str) -> Dataset:
         """加载并处理数据集"""
         cache_dir = self._get_cache_dir()
+        cache_info_path = os.path.join(cache_dir, "dataset_info.json")
 
-        # 检查缓存
-        if os.path.exists(os.path.join(cache_dir, "dataset_info.json")):
-            logging.info(f"从缓存加载数据集: {cache_dir}")
-            dataset = load_dataset("json", data_files=data_path, cache_dir=cache_dir)["train"]
-        else:
-            logging.info(f"从文件加载数据集: {data_path}")
-            os.makedirs(cache_dir, exist_ok=True)
+        # 检查缓存是否存在且有效
+        if os.path.exists(cache_info_path):
+            try:
+                logging.info(f"从缓存加载数据集: {cache_dir}")
+                dataset = load_from_disk(cache_dir)
+                logging.info(f"缓存加载成功，数据集大小: {len(dataset)}")
+                return dataset
+            except Exception as e:
+                logging.warning(f"缓存加载失败: {e}，将重新处理数据")
 
-            # 加载原始数据集
-            dataset = load_dataset("json", data_files=data_path)["train"]
+        logging.info(f"从文件加载数据集: {data_path}")
+        os.makedirs(cache_dir, exist_ok=True)
 
-            # 分词
-            logging.info("正在对数据集进行分词...")
-            dataset = dataset.map(
-                self._tokenize_example,
-                remove_columns=dataset.column_names,
-                num_proc=self.config.preprocessing_num_workers,
-                desc="分词中",
-            )
+        # 加载原始数据集
+        dataset = load_dataset("json", data_files=data_path)["train"]
+        logging.info(f"原始数据集大小: {len(dataset)}")
 
-            # 过滤长序列
-            dataset = self._filter_long_sequences(dataset)
+        # 分词
+        logging.info("正在对数据集进行分词...")
+        dataset = dataset.map(
+            self._tokenize_example,
+            remove_columns=dataset.column_names,
+            num_proc=self.config.preprocessing_num_workers,
+            desc="分词中",
+        )
 
-            # 保存缓存信息
-            with open(os.path.join(cache_dir, "dataset_info.json"), "w") as f:
-                json.dump({"data_path": data_path, "cache_dir": cache_dir}, f)
+        # 过滤长序列
+        dataset = self._filter_long_sequences(dataset)
+
+        # 保存处理后的数据到缓存目录
+        logging.info(f"保存数据集缓存到: {cache_dir}")
+        dataset.save_to_disk(cache_dir)
+
+        # 保存缓存信息
+        with open(cache_info_path, "w") as f:
+            json.dump({"data_path": data_path, "cache_dir": cache_dir}, f)
 
         return dataset
 
