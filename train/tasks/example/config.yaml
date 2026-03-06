@@ -75,9 +75,9 @@ training:
 #   stage=3 -> ds_configs/deepspeed_zero3.json  # ZeRO-3, 参数切片(大模型推荐)
 deepspeed:
   # 单卡测试时关闭 DeepSpeed
-  enabled: false
+  enabled: true
   # 选择ZeRO阶段 (1, 2 或 3)
-  # stage: 3
+  stage: 2
 
 # --- 日志配置 ---
 logging:
@@ -85,7 +85,7 @@ logging:
   log_level: "info"
   report_to: "tensorboard"
   wandb:
-    enabled: false
+    enabled: true
     project: "sft-test"
     entity: ""
     base_url: ""
