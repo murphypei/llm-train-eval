@@ -38,8 +38,9 @@ class DeepseekHandler(ModelHandler):
     def load_model(self, model_path: str, training_config: TrainingConfig):
         config = AutoConfig.from_pretrained(model_path, trust_remote_code=True)
 
-        # 启用Flash Attention 2
-        config._attn_implementation = "flash_attention_2"
+        # 根据配置启用Flash Attention 2
+        if self.config.use_flash_attention:
+            config._attn_implementation = "flash_attention_2"
         config.gradient_checkpointing = self.config.gradient_checkpointing
 
         # MoE并行配置
@@ -72,8 +73,9 @@ class Qwen3Handler(ModelHandler):
     def load_model(self, model_path: str, training_config: TrainingConfig):
         config = AutoConfig.from_pretrained(model_path, trust_remote_code=True)
 
-        # 启用Flash Attention 2
-        config._attn_implementation = "flash_attention_2"
+        # 根据配置启用Flash Attention 2
+        if self.config.use_flash_attention:
+            config._attn_implementation = "flash_attention_2"
         config.gradient_checkpointing = self.config.gradient_checkpointing
 
         dtype = torch.bfloat16 if training_config.bf16 else (torch.float16 if training_config.fp16 else torch.float32)
