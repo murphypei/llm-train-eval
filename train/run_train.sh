@@ -6,9 +6,10 @@
 #   ./run_train.sh <任务名称> [选项]
 #
 # 示例:
-#   ./run_train.sh my-task                    # 单卡训练
-#   ./run_train.sh my-task --multi-gpu        # 单机多卡训练 (自动检测GPU数)
-#   ./run_train.sh my-task --gpus 4           # 指定4张GPU
+#   ./run_train.sh my-task                    # 使用所有可用GPU
+#   ./run_train.sh my-task --devices 0        # 指定使用GPU 0
+#   ./run_train.sh my-task --devices 0,1,2    # 指定使用GPU 0,1,2
+#   ./run_train.sh my-task --devices 0,3      # 指定使用GPU 0和3
 #   ./run_train.sh my-task --platform ai      # 在AI平台运行
 #
 
@@ -29,15 +30,14 @@ LLM训练启动脚本
     任务名称              tasks/目录下的任务文件夹名
 
 选项:
-    --multi-gpu, -m      启用单机多卡训练 (自动检测可用GPU数)
-    --gpus N, -g N       指定使用N张GPU (默认: 自动检测)
+    --devices IDS        指定GPU设备ID,如 "0" 或 "0,1,2" (默认: 自动检测所有)
     --platform TYPE      平台类型: local 或 ai (默认: local)
     --help, -h           显示此帮助信息
 
 示例:
-    ./run_train.sh qwen3-sft                    # 单卡训练
-    ./run_train.sh qwen3-sft --multi-gpu        # 多卡训练
-    ./run_train.sh qwen3-sft -g 4               # 使用4张GPU
+    ./run_train.sh qwen3-sft                    # 使用所有可用GPU
+    ./run_train.sh qwen3-sft --devices 0        # 使用GPU 0
+    ./run_train.sh qwen3-sft --devices 0,1,2    # 使用GPU 0,1,2
     ./run_train.sh qwen3-sft --platform ai      # AI平台模式
 
 EOF
@@ -45,8 +45,7 @@ EOF
 
 # 解析参数
 TASK_NAME=""
-MULTI_GPU=false
-NUM_GPUS=""
+DEVICES=""
 PLATFORM="local"
 
 while [[ $# -gt 0 ]]; do
@@ -55,13 +54,8 @@ while [[ $# -gt 0 ]]; do
             show_help
             exit 0
             ;;
-        --multi-gpu|-m)
-            MULTI_GPU=true
-            shift
-            ;;
-        --gpus|-g)
-            NUM_GPUS="$2"
-            MULTI_GPU=true
+        --devices)
+            DEVICES="$2"
             shift 2
             ;;
         --platform)
@@ -133,33 +127,47 @@ else
     echo "模式: 本地"
 fi
 
-# 构建训练命令
-if [[ "$MULTI_GPU" == true ]]; then
-    # 检测GPU数量
-    if [[ -z "$NUM_GPUS" ]]; then
-        if command -v nvidia-smi &> /dev/null; then
-            NUM_GPUS=$(nvidia-smi -L | wc -l)
-        else
-            echo "警告: 无法检测GPU数量，默认使用1张"
-            NUM_GPUS=1
-        fi
+# 处理GPU设备选择
+if [[ -z "$DEVICES" ]]; then
+    # 未指定，自动检测所有可用GPU
+    if command -v nvidia-smi &> /dev/null; then
+        NUM_GPUS=$(nvidia-smi -L | wc -l)
+        # 生成设备列表 0,1,2...
+        DEVICES=$(seq -s ',' 0 $((NUM_GPUS - 1)))
+    else
+        echo "警告: 无法检测GPU，使用CPU"
+        NUM_GPUS=0
+        DEVICES=""
     fi
+else
+    # 统计指定的GPU数量
+    NUM_GPUS=$(echo "$DEVICES" | tr ',' '\n' | wc -l)
+fi
 
-    echo "使用GPU数量: ${NUM_GPUS}"
-    echo "=========================================="
+# 设置CUDA_VISIBLE_DEVICES
+if [[ -n "$DEVICES" ]]; then
+    export CUDA_VISIBLE_DEVICES="$DEVICES"
+    echo "使用GPU设备: ${DEVICES} (共${NUM_GPUS}张)"
+else
+    echo "使用设备: CPU"
+fi
+echo "=========================================="
 
-    # 使用torchrun启动多卡训练
+# 构建训练命令
+if [[ "$NUM_GPUS" -gt 1 ]]; then
+    # 多卡训练
     torchrun \
         --nproc_per_node="${NUM_GPUS}" \
         --nnodes=1 \
         --node_rank=0 \
         "${SCRIPT_DIR}/train.py" \
         --config "${CONFIG_FILE}"
-else
-    echo "使用设备: 单卡 (CPU或单GPU)"
-    echo "=========================================="
-
+elif [[ "$NUM_GPUS" -eq 1 ]]; then
     # 单卡训练
+    python "${SCRIPT_DIR}/train.py" \
+        --config "${CONFIG_FILE}"
+else
+    # CPU训练
     python "${SCRIPT_DIR}/train.py" \
         --config "${CONFIG_FILE}"
 fi
