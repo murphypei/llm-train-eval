@@ -168,20 +168,29 @@ class TrainConfig:
         return config
 
     def resolve_paths(self):
-        """将相对路径解析为相对于配置文件的绝对路径"""
+        """将相对路径解析为相对于配置文件的绝对路径
+
+        支持两种路径配置方式:
+        - 相对路径: 相对于配置文件所在的目录
+        - 绝对路径: 使用配置的绝对路径（包括以 ~ 开头的用户目录路径）
+        """
         if not self._config_dir:
             return
 
-        def _is_absolute(path: str) -> bool:
-            """检查路径是否为绝对路径"""
-            if not path:
-                return True  # 空路径不处理
-            return os.path.isabs(path) or path.startswith("/") or path.startswith("~")
-
         def _resolve(path: str) -> str:
-            """将相对路径转为绝对路径"""
-            if _is_absolute(path):
+            """解析路径：相对路径基于配置文件目录，绝对路径保持不变"""
+            if not path:
                 return path
+
+            # 展开用户目录 ~ 为绝对路径
+            if path.startswith("~"):
+                return os.path.expanduser(path)
+
+            # 已经是绝对路径，直接使用
+            if os.path.isabs(path):
+                return path
+
+            # 相对路径：基于配置文件所在目录
             return os.path.join(self._config_dir, path)
 
         # 解析数据路径
