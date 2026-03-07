@@ -13,4 +13,4 @@ output
 *.xlsx
 
 # deepspeed 配置文件
-!deepspeed_zero*
+!train/ds_configs/**
