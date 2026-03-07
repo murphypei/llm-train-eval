@@ -4,9 +4,12 @@
   },
   "zero_optimization": {
     "stage": 2,
+    "allgather_partitions": true,
+    "allgather_bucket_size": 2e8,
+    "reduce_scatter": true,
     "overlap_comm": true,
     "contiguous_gradients": true,
-    "reduce_bucket_size": "auto"
+    "reduce_bucket_size": 2e8
   },
   "gradient_accumulation_steps": "auto",
   "gradient_clipping": 1.0,
