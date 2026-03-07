@@ -1,23 +1,6 @@
 {
   "bf16": {
-    "enabled": true
-  },
-  "optimizer": {
-    "type": "AdamW",
-    "params": {
-      "lr": "auto",
-      "betas": "auto",
-      "eps": "auto",
-      "weight_decay": "auto"
-    }
-  },
-  "scheduler": {
-    "type": "WarmupLR",
-    "params": {
-        "warmup_min_lr": "auto",
-        "warmup_max_lr": "auto",
-        "warmup_num_steps": "auto"
-    }
+    "enabled": "auto"
   },
   "zero_optimization": {
     "stage": 2,
@@ -26,7 +9,7 @@
     "reduce_bucket_size": "auto"
   },
   "gradient_accumulation_steps": "auto",
-  "gradient_clipping": "auto",
+  "gradient_clipping": 1.0,
   "steps_per_print": 10,
   "train_batch_size": "auto",
   "train_micro_batch_size_per_gpu": "auto",
