@@ -201,6 +201,29 @@ Share KV cache: {self.config.share_kv_cache}
             "prompt": prompt_tokens if self.config.share_kv_cache else None,
         }
 
+    def _filter_invalid_sequences(self, dataset: Dataset) -> Dataset:
+        """过滤无效序列（空output、全为IGNORE_INDEX的labels等会导致NaN的数据）"""
+        original_len = len(dataset)
+
+        def is_valid(example):
+            # 检查input_ids非空
+            if len(example["input_ids"]) == 0:
+                return False
+            # 检查labels不全为IGNORE_INDEX（必须有实际训练目标）
+            labels = example["labels"]
+            if all(l == IGNORE_INDEX for l in labels):
+                return False
+            # 检查至少有一个非IGNORE_INDEX的label
+            if len([l for l in labels if l != IGNORE_INDEX]) == 0:
+                return False
+            return True
+
+        dataset = dataset.filter(is_valid)
+        filtered_len = len(dataset)
+        if original_len != filtered_len:
+            logging.warning(f"过滤了 {original_len - filtered_len} 条无效序列（空output或无训练目标）")
+        return dataset
+
     def _filter_long_sequences(self, dataset: Dataset) -> Dataset:
         """过滤超过max_length的序列"""
         max_length = self.model_config.max_length
@@ -241,6 +264,9 @@ Share KV cache: {self.config.share_kv_cache}
             num_proc=self.config.preprocessing_num_workers,
             desc="分词中",
         )
+
+        # 过滤无效序列（空output、无训练目标等）
+        dataset = self._filter_invalid_sequences(dataset)
 
         # 过滤长序列
         dataset = self._filter_long_sequences(dataset)

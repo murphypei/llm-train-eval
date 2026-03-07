@@ -26,7 +26,7 @@ model:
 # --- 数据配置 ---
 data:
   # 使用下载好的数据集
-  train_path: "gutenberg_sft.jsonl"
+  train_path: "/apps/dat/nlp/murphy.pei/datasets/gutenberg_sft.jsonl"
 
   # 测试时可以不设置评估集
   eval_path: null
