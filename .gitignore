@@ -1,12 +1,15 @@
+.venv
 .train_venv
 .eval_venv
-.venv
 .claude
+__pycache__
 logs
 output
+
 *.jsonl
 *.json
 *.parquet
+*.xlsx
 
 # deepspeed 配置文件
 !deepspeed_zero*
