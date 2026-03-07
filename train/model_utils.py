@@ -151,7 +151,7 @@ def generate_deepspeed_config(ds_config: DeepSpeedConfig, training_config: Train
     """根据 stage 从 ds_configs/ 目录加载对应的 DeepSpeed 配置"""
     # 获取 ds_configs 目录路径（与 model_utils.py 同级）
     ds_configs_dir = os.path.join(os.path.dirname(__file__), "ds_configs")
-    config_file = f"deepspeed_zero{ds_config.stage}.json"
+    config_file = f"ds_zero{ds_config.stage}.json"
     config_path = os.path.join(ds_configs_dir, config_file)
 
     if not os.path.exists(config_path):

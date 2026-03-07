@@ -138,9 +138,9 @@ training:
 
 # --- DeepSpeed配置 ---
 # 根据 stage 自动从 ds_configs/ 目录加载对应配置文件:
-#   stage=1 -> ds_configs/deepspeed_zero1.json  # ZeRO-1, 数据并行
-#   stage=2 -> ds_configs/deepspeed_zero2.json  # ZeRO-2, 梯度分区
-#   stage=3 -> ds_configs/deepspeed_zero3.json  # ZeRO-3, 参数分区(大模型推荐)
+#   stage=1 -> ds_configs/ds_zero1.json  # ZeRO-1, 数据并行
+#   stage=2 -> ds_configs/ds_zero2.json  # ZeRO-2, 梯度分区
+#   stage=3 -> ds_configs/ds_zero3.json  # ZeRO-3, 参数分区(大模型推荐)
 deepspeed:
   # 启用DeepSpeed ZeRO优化
   enabled: true
