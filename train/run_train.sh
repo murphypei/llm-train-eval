@@ -13,7 +13,7 @@
 #   ./run_train.sh --task my-task --platform ai      # 在AI平台运行
 #
 
-set -e
+set -eux
 
 # 获取脚本所在目录
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
