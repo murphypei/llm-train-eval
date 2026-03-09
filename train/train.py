@@ -354,11 +354,8 @@ def main():
     # 解析相对路径（相对于配置文件所在目录）
     config.resolve_paths()
 
-    # 从环境变量覆盖（如分布式）
-    if "WORLD_SIZE" in os.environ:
-        config.distributed.nnodes = int(os.environ.get("WORLD_SIZE", 1))
-        config.distributed.node_rank = int(os.environ.get("RANK", 0))
-        config.distributed.nproc_per_node = int(os.environ.get("LOCAL_WORLD_SIZE", 1))
+    # 注意：分布式配置由 torchrun 自动设置环境变量
+    # HuggingFace Trainer 会自动读取 WORLD_SIZE, RANK, LOCAL_RANK 等变量
 
     # 创建训练器并运行
     trainer = LLMTrainer(config)

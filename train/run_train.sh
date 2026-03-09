@@ -112,17 +112,19 @@ echo "配置文件: ${CONFIG_FILE}"
 echo "平台: ${PLATFORM}"
 echo "=========================================="
 
-# 切换到任务目录
-cd "$TASK_DIR"
-
-# 如果平台是ai，设置环境变量
+# 如果平台是ai，先安装依赖
 if [[ "$PLATFORM" == "ai" ]]; then
     export PLATFORM="ai_platform"
     echo "模式: AI平台"
+    pip install -r "${SCRIPT_DIR}/../requirements.txt" -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
+    pip install transformers_stream_generator -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
 else
     export PLATFORM="local"
     echo "模式: 本地"
 fi
+
+# 切换到任务目录
+cd "$TASK_DIR"
 
 # 处理GPU设备选择
 if [[ -z "$DEVICES" ]]; then
@@ -150,13 +152,29 @@ else
 fi
 echo "=========================================="
 
+# 设置分布式参数（AI平台会提供这些环境变量）
+if [[ -z "${NNODES+x}" ]]; then
+    NNODES=1
+fi
+if [[ -z "${NODE_RANK+x}" ]]; then
+    NODE_RANK=0
+fi
+if [[ -z "${MASTER_ADDR+x}" ]]; then
+    MASTER_ADDR="localhost"
+fi
+if [[ -z "${MASTER_PORT+x}" ]]; then
+    MASTER_PORT=12375
+fi
+
 # 构建训练命令
 if [[ "$NUM_GPUS" -gt 1 ]]; then
     # 多卡训练
     torchrun \
+        --nnodes="${NNODES}" \
         --nproc_per_node="${NUM_GPUS}" \
-        --nnodes=1 \
-        --node_rank=0 \
+        --node_rank="${NODE_RANK}" \
+        --master_addr="${MASTER_ADDR}" \
+        --master_port="${MASTER_PORT}" \
         "${SCRIPT_DIR}/train.py" \
         --config "${CONFIG_FILE}"
 elif [[ "$NUM_GPUS" -eq 1 ]]; then

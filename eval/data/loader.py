@@ -6,14 +6,9 @@
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
-try:
-    import pandas as pd
-    PANDAS_AVAILABLE = True
-except ImportError:
-    PANDAS_AVAILABLE = False
-
+import pandas as pd
 from deepeval.test_case import LLMTestCase
 
 
@@ -38,10 +33,7 @@ class DataLoader:
     """
 
     @staticmethod
-    def from_json(
-        path: Union[str, Path],
-        mapping: Optional[Dict[str, str]] = None
-    ) -> List[LLMTestCase]:
+    def from_json(path: Union[str, Path], mapping: Optional[Dict[str, str]] = None) -> List[LLMTestCase]:
         """
         从 JSON 文件加载
 
@@ -66,9 +58,7 @@ class DataLoader:
 
     @staticmethod
     def from_excel(
-        path: Union[str, Path],
-        mapping: Optional[Dict[str, str]] = None,
-        sheet_name: Union[str, int] = 0
+        path: Union[str, Path], mapping: Optional[Dict[str, str]] = None, sheet_name: Union[str, int] = 0
     ) -> List[LLMTestCase]:
         """
         从 Excel 文件加载
@@ -81,17 +71,11 @@ class DataLoader:
         Returns:
             LLMTestCase 列表
         """
-        if not PANDAS_AVAILABLE:
-            raise ImportError("读取 Excel 需要安装 pandas: pip install pandas openpyxl")
-
         df = pd.read_excel(path, sheet_name=sheet_name)
         return DataLoader._from_dataframe(df, mapping)
 
     @staticmethod
-    def from_parquet(
-        path: Union[str, Path],
-        mapping: Optional[Dict[str, str]] = None
-    ) -> List[LLMTestCase]:
+    def from_parquet(path: Union[str, Path], mapping: Optional[Dict[str, str]] = None) -> List[LLMTestCase]:
         """
         从 Parquet 文件加载
 
@@ -102,17 +86,12 @@ class DataLoader:
         Returns:
             LLMTestCase 列表
         """
-        if not PANDAS_AVAILABLE:
-            raise ImportError("读取 Parquet 需要安装 pandas: pip install pandas pyarrow")
-
         df = pd.read_parquet(path)
         return DataLoader._from_dataframe(df, mapping)
 
     @staticmethod
     def from_csv(
-        path: Union[str, Path],
-        mapping: Optional[Dict[str, str]] = None,
-        encoding: str = "utf-8"
+        path: Union[str, Path], mapping: Optional[Dict[str, str]] = None, encoding: str = "utf-8"
     ) -> List[LLMTestCase]:
         """
         从 CSV 文件加载
@@ -125,17 +104,11 @@ class DataLoader:
         Returns:
             LLMTestCase 列表
         """
-        if not PANDAS_AVAILABLE:
-            raise ImportError("读取 CSV 需要安装 pandas: pip install pandas")
-
         df = pd.read_csv(path, encoding=encoding)
         return DataLoader._from_dataframe(df, mapping)
 
     @staticmethod
-    def from_dicts(
-        data: List[Dict],
-        mapping: Optional[Dict[str, str]] = None
-    ) -> List[LLMTestCase]:
+    def from_dicts(data: List[Dict], mapping: Optional[Dict[str, str]] = None) -> List[LLMTestCase]:
         """
         从字典列表加载
 
@@ -151,10 +124,7 @@ class DataLoader:
     @staticmethod
     def _from_dataframe(df, mapping: Optional[Dict[str, str]] = None) -> List[LLMTestCase]:
         """从 DataFrame 转换为 TestCase"""
-        return [
-            DataLoader._convert_to_test_case(row.to_dict(), mapping)
-            for _, row in df.iterrows()
-        ]
+        return [DataLoader._convert_to_test_case(row.to_dict(), mapping) for _, row in df.iterrows()]
 
     @staticmethod
     def _convert_to_test_case(item: Dict, mapping: Optional[Dict[str, str]]) -> LLMTestCase:
@@ -213,11 +183,7 @@ class DataLoader:
         return value
 
     @staticmethod
-    def auto_load(
-        path: Union[str, Path],
-        mapping: Optional[Dict[str, str]] = None,
-        **kwargs
-    ) -> List[LLMTestCase]:
+    def auto_load(path: Union[str, Path], mapping: Optional[Dict[str, str]] = None, **kwargs) -> List[LLMTestCase]:
         """
         自动根据文件扩展名选择加载方式
 

@@ -29,33 +29,42 @@ class DeepseekHandler(ModelHandler):
     """DeepSeek模型处理器，支持MoE"""
 
     def load_tokenizer(self, model_path: str):
-        tokenizer = AutoTokenizer.from_pretrained(
-            model_path,
-            trust_remote_code=True,
-        )
+        try:
+            tokenizer = AutoTokenizer.from_pretrained(
+                model_path,
+                trust_remote_code=True,
+                use_fast=True,
+            )
+        except Exception as e:
+            logging.warning(f"FastTokenizer loading failed: {e}, falling back to slow tokenizer")
+            tokenizer = AutoTokenizer.from_pretrained(
+                model_path,
+                trust_remote_code=True,
+                use_fast=False,
+            )
         return tokenizer
 
     def load_model(self, model_path: str, training_config: TrainingConfig):
-        config = AutoConfig.from_pretrained(model_path, trust_remote_code=True)
-
-        # 根据配置启用Flash Attention 2
-        if self.config.use_flash_attention:
-            config._attn_implementation = "flash_attention_2"
-        config.gradient_checkpointing = self.config.gradient_checkpointing
-
-        # MoE并行配置
-        if self.config.use_moe_parallel:
-            config.use_moe_parallel = True
-
         dtype = torch.bfloat16 if training_config.bf16 else (torch.float16 if training_config.fp16 else torch.float32)
+
+        # Build loading kwargs for transformers 5.x
+        load_kwargs = {
+            "torch_dtype": dtype,
+            "trust_remote_code": True,
+        }
+
+        # Enable Flash Attention 2 if requested (transformers 5.x API)
+        if self.config.use_flash_attention:
+            load_kwargs["attn_implementation"] = "flash_attention_2"
 
         model = AutoModelForCausalLM.from_pretrained(
             model_path,
-            config=config,
-            torch_dtype=dtype,
-            low_cpu_mem_usage=True,
-            trust_remote_code=True,
+            **load_kwargs
         )
+
+        # Apply gradient checkpointing after loading if requested
+        if self.config.gradient_checkpointing:
+            model.gradient_checkpointing_enable()
 
         return model
 
@@ -64,29 +73,42 @@ class Qwen3Handler(ModelHandler):
     """Qwen3模型处理器，支持Flash Attention 2"""
 
     def load_tokenizer(self, model_path: str):
-        tokenizer = AutoTokenizer.from_pretrained(
-            model_path,
-            trust_remote_code=True,
-        )
+        try:
+            tokenizer = AutoTokenizer.from_pretrained(
+                model_path,
+                trust_remote_code=True,
+                use_fast=True,
+            )
+        except Exception as e:
+            logging.warning(f"FastTokenizer loading failed: {e}, falling back to slow tokenizer")
+            tokenizer = AutoTokenizer.from_pretrained(
+                model_path,
+                trust_remote_code=True,
+                use_fast=False,
+            )
         return tokenizer
 
     def load_model(self, model_path: str, training_config: TrainingConfig):
-        config = AutoConfig.from_pretrained(model_path, trust_remote_code=True)
-
-        # 根据配置启用Flash Attention 2
-        if self.config.use_flash_attention:
-            config._attn_implementation = "flash_attention_2"
-        config.gradient_checkpointing = self.config.gradient_checkpointing
-
         dtype = torch.bfloat16 if training_config.bf16 else (torch.float16 if training_config.fp16 else torch.float32)
+
+        # Build loading kwargs for transformers 5.x
+        load_kwargs = {
+            "torch_dtype": dtype,
+            "trust_remote_code": True,
+        }
+
+        # Enable Flash Attention 2 if requested (transformers 5.x API)
+        if self.config.use_flash_attention:
+            load_kwargs["attn_implementation"] = "flash_attention_2"
 
         model = AutoModelForCausalLM.from_pretrained(
             model_path,
-            config=config,
-            torch_dtype=dtype,
-            low_cpu_mem_usage=True,
-            trust_remote_code=True,
+            **load_kwargs
         )
+
+        # Apply gradient checkpointing after loading if requested
+        if self.config.gradient_checkpointing:
+            model.gradient_checkpointing_enable()
 
         return model
 

@@ -1,13 +1,26 @@
 # ==========================================
-# 测试配置文件 - 用于快速验证训练流程
+# 训练配置文件 - 兼容本地和 AI 训练平台
 # ==========================================
-# 使用小模型和少量数据快速测试训练是否可行
+# 此配置同时支持本地开发和 AI 平台训练
+#
+# 启动方式:
+#   本地: bash train/run_train.sh --task example
+#   AI平台: bash train/run_train.sh --task example --platform ai
+#
+# AI 平台环境变量（会自动覆盖以下配置）:
+#   BASE_MODEL_PATH     -> model.name_or_path
+#   DATA_OUTPUT_DIR     -> logging.output_dir
+#   DATA_CACHE_DIR      -> data.cache_dir
+#   TENSORBOARD_LOG_DIR -> logging.tensorboard_dir
+#   MODEL_NAME          -> wandb project 名称
+#
+# 分布式训练由 torchrun 自动配置，无需修改此文件
 
 platform: "local"
 
 # --- 模型配置 ---
 model:
-  # 使用小模型进行快速测试 (0.5B 参数)
+  # 模型路径（AI平台会被 BASE_MODEL_PATH 覆盖）
   name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
 
   # 数据集是对话格式，使用 qwen3 模板
@@ -25,10 +38,10 @@ model:
 
 # --- 数据配置 ---
 data:
-  # 使用下载好的数据集
+  # 训练数据路径（AI平台可覆盖）
   train_path: "/apps/dat/nlp/murphy.pei/datasets/tat-su-alpaca.jsonl"
 
-  # 测试时可以不设置评估集
+  # 评估集（可选）
   eval_path: null
 
   cache_dir: "/home/llms/.cache/data_cache"
@@ -81,45 +94,39 @@ deepspeed:
 
 # --- 日志配置 ---
 logging:
+  # 输出目录（AI平台会被 DATA_OUTPUT_DIR 覆盖）
   output_dir: "output"
+
   log_level: "info"
   report_to: "tensorboard"
+
   wandb:
     enabled: true
     project: "sft-test"
     entity: ""
     base_url: ""
     api_key: ""
+
+  # TensorBoard 目录（AI平台会被 TENSORBOARD_LOG_DIR 覆盖）
   tensorboard_dir: null
 
-# --- 分布式训练配置 ---
-distributed:
-  nnodes: 1
-  nproc_per_node: 1
-  node_rank: 0
-  master_addr: "localhost"
-  master_port: 12375
-
 # ==========================================
-# 测试命令
+# 使用示例
 # ==========================================
 #
-# 1. 切换到 train 目录:
-#    cd /Users/murphy01.pei/workspace/code/llm-train-eval/train
+# 1. 本地单卡测试:
+#    bash train/run_train.sh --task example
 #
-# 2. 运行训练:
-#    python train.py --config config_test.yaml
+# 2. 本地多卡训练:
+#    bash train/run_train.sh --task example --devices 0,1,2,3
 #
-# 3. 查看 TensorBoard:
-#    tensorboard --logdir=./outputs_test
+# 3. AI 平台训练:
+#    bash train/run_train.sh --task example --platform ai
 #
 # ==========================================
-# 如果测试通过，可以修改以下配置进行正式训练:
+# 生产环境建议修改:
 # ==========================================
-#
-# 1. 更换更大的模型: name_or_path: "Qwen/Qwen2.5-7B-Instruct"
-# 2. 增加训练轮数: num_epochs: 3
-# 3. 增大 batch size: per_device_batch_size: 2
-# 4. 启用 DeepSpeed: enabled: true, stage: 2
-# 5. 多卡训练: torchrun --nproc_per_node=4 train.py --config config.yaml
-#
+# 1. 更换更大的模型: model.name_or_path: "Qwen/Qwen2.5-7B-Instruct"
+# 2. 增加训练轮数: training.num_epochs: 3
+# 3. 增大 batch size: training.per_device_batch_size: 2
+# 4. 启用 DeepSpeed ZeRO-3: deepspeed.stage: 3

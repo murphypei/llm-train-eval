@@ -106,17 +106,6 @@ class LoggingConfig:
 
 
 @dataclass
-class DistributedConfig:
-    """分布式训练配置（通常从环境变量读取）"""
-
-    nnodes: int = field(default=1)
-    nproc_per_node: int = field(default=8)
-    node_rank: int = field(default=0)
-    master_addr: str = field(default="localhost")
-    master_port: int = field(default=12375)
-
-
-@dataclass
 class TrainConfig:
     """主训练配置"""
 
@@ -126,7 +115,6 @@ class TrainConfig:
     training: TrainingConfig = field(default_factory=TrainingConfig)
     deepspeed: DeepSpeedConfig = field(default_factory=DeepSpeedConfig)
     logging: LoggingConfig = field(default_factory=LoggingConfig)
-    distributed: DistributedConfig = field(default_factory=DistributedConfig)
 
     # 内部使用：配置文件所在目录
     _config_dir: str = field(default="", repr=False)
