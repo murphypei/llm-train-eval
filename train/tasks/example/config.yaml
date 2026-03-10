@@ -7,12 +7,13 @@
 #   本地: bash train/run_train.sh --task example
 #   AI平台: bash train/run_train.sh --task example --platform ai
 #
-# AI 平台环境变量（会自动覆盖以下配置）:
-#   BASE_MODEL_PATH     -> model.name_or_path
-#   DATA_OUTPUT_DIR     -> logging.output_dir
-#   DATA_CACHE_DIR      -> data.cache_dir
-#   TENSORBOARD_LOG_DIR -> logging.tensorboard_dir
-#   MODEL_NAME          -> wandb project 名称
+# 环境变量覆盖（会自动覆盖以下配置）:
+#   BASE_MODEL_PATH       -> model.name_or_path
+#   TRAIN_DATASET_PATH    -> data.train_path
+#   DATA_CACHE_DIR        -> data.cache_dir
+#   DATA_OUTPUT_DIR       -> data.output_dir
+#   WANDB_PROJECT_NAME    -> logging.wandb.project
+#   WANDB_RUN_NAME        -> logging.wandb.run_name
 #
 # 分布式训练由 torchrun 自动配置，无需修改此文件
 
@@ -45,6 +46,7 @@ data:
   eval_path: null
 
   cache_dir: "/home/llms/.cache/data_cache"
+  output_dir: "output"
   preprocessing_num_workers: 4
 
   concat_to_max_length: false
@@ -94,21 +96,15 @@ deepspeed:
 
 # --- 日志配置 ---
 logging:
-  # 输出目录（AI平台会被 DATA_OUTPUT_DIR 覆盖）
-  output_dir: "output"
-
   log_level: "info"
-  report_to: "tensorboard"
+  report_to: "all"  # tensorboard, wandb, all, none
 
   wandb:
-    enabled: true
     project: "sft-test"
-    entity: ""
-    base_url: ""
-    api_key: ""
-
-  # TensorBoard 目录（AI平台会被 TENSORBOARD_LOG_DIR 覆盖）
-  tensorboard_dir: null
+    entity: "vip"
+    run_name: null
+    base_url: "http://gd17-llm-002-wandb.vip.vip.com"
+    api_key: "local-94b1dec19c8036a97a7414183d12f81c33d3578c"
 
 # ==========================================
 # 使用示例

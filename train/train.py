@@ -111,9 +111,10 @@ class LLMTrainer:
         console_handler.setFormatter(formatter)
         root_logger.addHandler(console_handler)
 
-        # 文件处理器
-        os.makedirs(self.config.logging.output_dir, exist_ok=True)
-        log_file = os.path.join(self.config.logging.output_dir, f"train_{datetime.now():%m%d%H%M}.log")
+        # 文件处理器 - 使用 logs 子目录
+        logs_dir = self.config.get_logs_dir()
+        os.makedirs(logs_dir, exist_ok=True)
+        log_file = os.path.join(logs_dir, f"train_{datetime.now():%m%d%H%M}.log")
         file_handler = logging.FileHandler(log_file)
         file_handler.setLevel(log_level)
         file_handler.setFormatter(formatter)
@@ -121,9 +122,9 @@ class LLMTrainer:
 
         logging.info(f"日志设置完成。日志文件: {log_file}")
 
-    def _apply_platform_overrides(self):
-        """应用平台特定的覆盖"""
-        self.config.apply_platform_overrides()
+    def _apply_env_overrides(self):
+        """应用环境变量覆盖"""
+        self.config.apply_env_overrides()
 
         # 平台特定设置
         if self.config.platform == "ai_platform":
@@ -147,15 +148,28 @@ class LLMTrainer:
 
     def _setup_wandb(self):
         """设置Weights & Biases（如启用）"""
-        if self.config.logging.wandb.enabled:
+        # 设置 WandB 目录
+        wandb_dir = self.config.get_wandb_dir()
+        os.makedirs(wandb_dir, exist_ok=True)
+        os.environ["WANDB_DIR"] = wandb_dir
+
+        wb = self.config.logging.wandb
+
+        # 当 report_to 包含 wandb 时启用
+        use_wandb = self.config.logging.report_to in ["wandb", "all"]
+
+        if use_wandb:
             os.environ["WANDB_DISABLED"] = "false"
-            os.environ["WANDB_PROJECT"] = self.config.logging.wandb.project
-            if self.config.logging.wandb.entity:
-                os.environ["WANDB_ENTITY"] = self.config.logging.wandb.entity
-            if self.config.logging.wandb.base_url:
-                os.environ["WANDB_BASE_URL"] = self.config.logging.wandb.base_url
-            if self.config.logging.wandb.api_key:
-                os.environ["WANDB_API_KEY"] = self.config.logging.wandb.api_key
+            if wb.project:
+                os.environ["WANDB_PROJECT"] = wb.project
+            if wb.entity:
+                os.environ["WANDB_ENTITY"] = wb.entity
+            if wb.run_name:
+                os.environ["WANDB_RUN_NAME"] = wb.run_name
+            if wb.base_url:
+                os.environ["WANDB_BASE_URL"] = wb.base_url
+            if wb.api_key:
+                os.environ["WANDB_API_KEY"] = wb.api_key
         else:
             os.environ["WANDB_DISABLED"] = "true"
 
@@ -195,7 +209,7 @@ class LLMTrainer:
 
     def _create_training_args(self) -> HFTrainingArguments:
         """创建HuggingFace TrainingArguments"""
-        output_dir = self.config.logging.output_dir
+        output_dir = self.config.data.output_dir
 
         # 确定report_to
         report_to = []
@@ -203,11 +217,14 @@ class LLMTrainer:
             report_to = ["tensorboard"]
         elif self.config.logging.report_to == "wandb":
             report_to = ["wandb"]
+        elif self.config.logging.report_to == "all":
+            report_to = ["tensorboard", "wandb"]
         elif self.config.logging.report_to == "none":
             report_to = []
 
-        # TensorBoard目录
-        logging_dir = self.config.logging.tensorboard_dir or output_dir
+        # TensorBoard目录使用固定子目录
+        logging_dir = self.config.get_tensorboard_dir()
+        os.makedirs(logging_dir, exist_ok=True)
 
         # 处理DeepSpeed
         deepspeed_config = None
@@ -262,8 +279,8 @@ class LLMTrainer:
 
     def train(self):
         """运行训练"""
-        # 应用平台覆盖
-        self._apply_platform_overrides()
+        # 应用环境变量覆盖
+        self._apply_env_overrides()
 
         # 设置WandB
         self._setup_wandb()

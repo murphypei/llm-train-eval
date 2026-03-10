@@ -33,6 +33,7 @@ class DataConfig:
     train_path: str = field(default="")
     eval_path: Optional[str] = field(default=None)
     cache_dir: str = field(default="./data_cache")
+    output_dir: str = field(default="./outputs")
     preprocessing_num_workers: int = field(default=16)
 
     # 数据优化
@@ -87,9 +88,9 @@ class DeepSpeedConfig:
 class WandbConfig:
     """Weights & Biases配置"""
 
-    enabled: bool = field(default=False)
     project: str = field(default="sft-training")
     entity: str = field(default="")
+    run_name: Optional[str] = field(default=None)
     base_url: str = field(default="")
     api_key: str = field(default="")
 
@@ -98,10 +99,8 @@ class WandbConfig:
 class LoggingConfig:
     """日志配置"""
 
-    output_dir: str = field(default="./outputs")
     log_level: str = field(default="info")
     report_to: str = field(default="tensorboard")  # tensorboard, wandb, none
-    tensorboard_dir: Optional[str] = field(default=None)
     wandb: WandbConfig = field(default_factory=WandbConfig)
 
 
@@ -182,42 +181,59 @@ class TrainConfig:
         if self.data.cache_dir:
             self.data.cache_dir = _resolve(self.data.cache_dir)
 
-        # 解析日志和输出路径
-        if self.logging.output_dir:
-            self.logging.output_dir = _resolve(self.logging.output_dir)
-        if self.logging.tensorboard_dir:
-            self.logging.tensorboard_dir = _resolve(self.logging.tensorboard_dir)
+        # 解析输出目录
+        if self.data.output_dir:
+            self.data.output_dir = _resolve(self.data.output_dir)
 
         logging.info(f"路径解析完成，配置目录: {self._config_dir}")
         logging.info(f"  训练数据: {self.data.train_path}")
         logging.info(f"  缓存目录: {self.data.cache_dir}")
-        logging.info(f"  输出目录: {self.logging.output_dir}")
+        logging.info(f"  输出目录: {self.data.output_dir}")
 
     def to_dict(self) -> Dict[str, Any]:
         """将配置转换为字典"""
         return asdict(self)
 
-    def apply_platform_overrides(self):
-        """应用平台特定的环境变量覆盖（在resolve_paths之后调用）"""
-        if self.platform == "ai_platform":
-            # AI平台环境变量（这些应该是绝对路径，直接覆盖）
-            env_mappings = {
-                "model.name_or_path": "BASE_MODEL_PATH",
-                "logging.output_dir": "DATA_OUTPUT_DIR",
-                "data.cache_dir": "DATA_CACHE_DIR",
-                "logging.tensorboard_dir": "TENSORBOARD_LOG_DIR",
-            }
+    def apply_env_overrides(self):
+        """应用环境变量覆盖（在resolve_paths之后调用）"""
+        # 核心路径配置
+        env_mappings = {
+            "model.name_or_path": "BASE_MODEL_PATH",
+            "data.train_path": "TRAIN_DATASET_PATH",
+            "data.cache_dir": "DATA_CACHE_DIR",
+            "data.output_dir": "DATA_OUTPUT_DIR",
+        }
 
-            for config_path, env_var in env_mappings.items():
-                if env_var in os.environ:
-                    value = os.environ[env_var]
-                    parts = config_path.split(".")
-                    obj = self
-                    for part in parts[:-1]:
-                        obj = getattr(obj, part)
-                    setattr(obj, parts[-1], value)
-                    logging.info(f"应用AI平台覆盖: {config_path} = {value}")
+        for config_path, env_var in env_mappings.items():
+            if env_var in os.environ:
+                value = os.environ[env_var]
+                parts = config_path.split(".")
+                obj = self
+                for part in parts[:-1]:
+                    obj = getattr(obj, part)
+                setattr(obj, parts[-1], value)
+                logging.info(f"应用环境变量覆盖: {config_path} = {value}")
 
-            # 从MODEL_NAME获取任务名称
-            if "MODEL_NAME" in os.environ:
-                os.environ["WANDB_PROJECT"] = os.environ["MODEL_NAME"]
+        # WandB 配置
+        wandb_env_mappings = {
+            "project": "WANDB_PROJECT_NAME",
+            "run_name": "WANDB_RUN_NAME",
+        }
+
+        for config_key, env_var in wandb_env_mappings.items():
+            if env_var in os.environ:
+                value = os.environ[env_var]
+                setattr(self.logging.wandb, config_key, value)
+                logging.info(f"应用WandB环境变量: wandb.{config_key} = {value}")
+
+    def get_logs_dir(self) -> str:
+        """获取日志目录路径"""
+        return os.path.join(self.data.output_dir, "logs")
+
+    def get_tensorboard_dir(self) -> str:
+        """获取 TensorBoard 目录路径"""
+        return os.path.join(self.data.output_dir, "tensorboard")
+
+    def get_wandb_dir(self) -> str:
+        """获取 WandB 目录路径"""
+        return os.path.join(self.data.output_dir, "wandb")
