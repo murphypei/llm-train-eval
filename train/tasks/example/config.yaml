@@ -97,7 +97,7 @@ deepspeed:
 # --- 日志配置 ---
 logging:
   log_level: "info"
-  report_to: "all"  # tensorboard, wandb, all, none
+  report_to: "tensorboard"  # tensorboard, wandb, all, none
 
   wandb:
     project: "llm-train-eval"
