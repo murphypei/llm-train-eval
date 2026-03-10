@@ -30,4 +30,7 @@ pip install ${WHL_FILE_DIR}/torchaudio-2.6.0+cu118-cp310-cp310-linux_x86_64.whl 
 # 5. 最后安装 Flash Attention
 pip install ${WHL_FILE_DIR}/flash_attn-2.7.2.post1+cu11torch2.6cxx11abiFALSE-cp310-cp310-linux_x86_64.whl --no-deps
 
+# 6. 安装其他
+pip install -r requirements.txt
+
 echo "✅ 所有包安装完成！"
