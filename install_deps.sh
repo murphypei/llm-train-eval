@@ -1,5 +1,8 @@
 #!/bin/bash
 # 离线安装脚本：PyTorch 2.6.0 + CUDA 11.8 + Flash Attention 2.7.2
+
+set -eux
+
 WHL_FILE_DIR="/apps/dat/nlp/murphy.pei/files"
 
 # 1. 先安装 NVIDIA CUDA 依赖库
