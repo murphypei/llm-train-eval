@@ -46,7 +46,7 @@ data:
   eval_path: null
 
   cache_dir: "/home/llms/.cache/data_cache"
-  output_dir: "output"
+  output_dir: "/home/llms/code/llm-train-eval/train/tasks/example/output"
   preprocessing_num_workers: 4
 
   concat_to_max_length: false
@@ -100,9 +100,9 @@ logging:
   report_to: "all"  # tensorboard, wandb, all, none
 
   wandb:
-    project: "sft-test"
+    project: "llm-train-eval"
     entity: "vip"
-    run_name: null
+    run_name: "example"
     base_url: "http://gd17-llm-002-wandb.vip.vip.com"
     api_key: "local-94b1dec19c8036a97a7414183d12f81c33d3578c"
 
