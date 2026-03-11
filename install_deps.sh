@@ -1,14 +1,26 @@
 #!/bin/bash
 # 离线安装脚本：PyTorch 2.6.0 + CUDA 11.8 + Flash Attention 2.7.2
+# 使用方法: ./install_deps.sh [cp310|cp311]  默认为 cp311
 
 set -eux
+
+# 设置 Python 版本（默认为 cp311）
+CP_VERSION="${1:-cp311}"
+
+# 验证参数
+if [[ "$CP_VERSION" != "cp310" && "$CP_VERSION" != "cp311" ]]; then
+    echo "错误: 不支持的 Python 版本 '$CP_VERSION'，仅支持 cp310 或 cp311"
+    exit 1
+fi
+
+echo "使用 Python 版本: $CP_VERSION"
 
 WHL_FILE_DIR="/apps/dat/nlp/murphy.pei/files"
 
 # 升级 pip
 pip install --upgrade pip
 
-# 先安装 NVIDIA CUDA 依赖库
+# 先安装 NVIDIA CUDA 依赖库（这些库与 Python 版本无关）
 pip install ${WHL_FILE_DIR}/nvidia_cuda_nvrtc_cu11-11.8.89-py3-none-manylinux1_x86_64.whl --no-deps
 pip install ${WHL_FILE_DIR}/nvidia_cuda_cupti_cu11-11.8.87-py3-none-manylinux1_x86_64.whl --no-deps
 pip install ${WHL_FILE_DIR}/nvidia_cublas_cu11-11.11.3.6-py3-none-manylinux1_x86_64.whl --no-deps
@@ -18,20 +30,20 @@ pip install ${WHL_FILE_DIR}/nvidia_cusolver_cu11-11.4.1.48-py3-none-manylinux1_x
 pip install ${WHL_FILE_DIR}/nvidia_cusparse_cu11-11.7.5.86-py3-none-manylinux1_x86_64.whl --no-deps
 pip install ${WHL_FILE_DIR}/nvidia_nvtx_cu11-11.8.86-py3-none-manylinux1_x86_64.whl --no-deps
 pip install ${WHL_FILE_DIR}/nvidia_nccl_cu11-2.21.5-py3-none-manylinux2014_x86_64.whl --no-deps
-# pip install ${WHL_FILE_DIR}/nvidia_cudnn_cu11-9.0.0.312-py3-none-manylinux2014_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/nvidia_cudnn_cu11-9.0.0.312-py3-none-manylinux2014_x86_64.whl --no-deps
 
 # 安装 Triton 编译器后端
-# pip install ${WHL_FILE_DIR}/triton-3.2.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/triton-3.2.0-${CP_VERSION}-${CP_VERSION}-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
 
 # 安装 PyTorch 核心
-pip install ${WHL_FILE_DIR}/torch-2.6.0+cu118-cp310-cp310-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torch-2.6.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
 # 安装 PyTorch 配套库
-pip install ${WHL_FILE_DIR}/torchvision-0.21.0+cu118-cp310-cp310-linux_x86_64.whl --no-deps
-pip install ${WHL_FILE_DIR}/torchaudio-2.6.0+cu118-cp310-cp310-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torchvision-0.21.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torchaudio-2.6.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
 # 最后安装 Flash Attention
-pip install ${WHL_FILE_DIR}/flash_attn-2.7.2.post1+cu11torch2.6cxx11abiFALSE-cp310-cp310-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/flash_attn-2.7.2.post1+cu11torch2.6cxx11abiFALSE-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
 # 安装其他
 pip install -r requirements.txt
