@@ -37,20 +37,20 @@ evaluate(test_cases=test_cases, metrics=metrics)
 
 #### 规则指标（代码检查）
 
-| 指标 | 说明 | 参数 |
-|------|------|------|
-| `LengthMetric` | 字数检查 | `min_length`, `max_length` |
-| `FormatMetric` | 格式检查 | `forbidden_patterns` |
-| `HallucinationMetric` | 幻觉检测 | 自动检测天气/生日/星座/喜好 |
+| 指标                    | 说明     | 参数                           |
+| ----------------------- | -------- | ------------------------------ |
+| `LengthMetric`        | 字数检查 | `min_length`, `max_length` |
+| `FormatMetric`        | 格式检查 | `forbidden_patterns`         |
+| `HallucinationMetric` | 幻觉检测 | 自动检测天气/生日/星座/喜好    |
 
 #### LLM 指标（模型评测）
 
-| 指标 | 说明 |
-|------|------|
-| `create_style_metric()` | 风格贴合度（活泼可爱） |
-| `create_relevance_metric()` | 主题相关性 |
-| `create_naturalness_metric()` | 表达自然度 |
-| `LLMJudgeMetric` | 自定义 Prompt 评测 |
+| 指标                            | 说明                   |
+| ------------------------------- | ---------------------- |
+| `create_style_metric()`       | 风格贴合度（活泼可爱） |
+| `create_relevance_metric()`   | 主题相关性             |
+| `create_naturalness_metric()` | 表达自然度             |
+| `LLMJudgeMetric`              | 自定义 Prompt 评测     |
 
 ### 3. 数据加载
 
@@ -141,6 +141,7 @@ eval/
 - 使用 `deepeval.evaluate()` 执行批量评测
 
 只额外提供：
+
 1. 数据加载器（支持多种格式 + 字段映射）
 2. 预设的评测指标（长度、格式、幻觉、风格等）
 3. 对接现有的 DeepSeek 调用

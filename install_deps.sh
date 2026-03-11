@@ -21,7 +21,7 @@ pip install ${WHL_FILE_DIR}/nvidia_nccl_cu11-2.21.5-py3-none-manylinux2014_x86_6
 # pip install ${WHL_FILE_DIR}/nvidia_cudnn_cu11-9.0.0.312-py3-none-manylinux2014_x86_64.whl --no-deps
 
 # 安装 Triton 编译器后端
-pip install ${WHL_FILE_DIR}/triton-3.2.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
+# pip install ${WHL_FILE_DIR}/triton-3.2.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
 
 # 安装 PyTorch 核心
 pip install ${WHL_FILE_DIR}/torch-2.6.0+cu118-cp310-cp310-linux_x86_64.whl --no-deps
