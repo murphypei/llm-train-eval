@@ -54,4 +54,4 @@ pip install transformers_stream_generator -i https://pypi.tuna.tsinghua.edu.cn/s
 echo "✅ 所有包安装完成！"
 
 # 暂停 2 小时
-sleep 2h
+# sleep 2h
