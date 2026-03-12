@@ -49,3 +49,6 @@ pip install ${WHL_FILE_DIR}/flash_attn-2.7.2.post1+cu11torch2.6cxx11abiFALSE-${C
 pip install -r requirements.txt
 
 echo "✅ 所有包安装完成！"
+
+# 暂停 2 小时
+sleep 2h
