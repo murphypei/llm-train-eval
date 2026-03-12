@@ -93,7 +93,7 @@ class LLMTrainer:
         self._setup_logging()
 
     def _setup_logging(self):
-        """设置日志配置"""
+        """设置日志配置 - 确保所有日志输出到终端和文件"""
         log_level = getattr(logging, self.config.logging.log_level.upper(), logging.INFO)
 
         # 创建格式化器
@@ -104,6 +104,9 @@ class LLMTrainer:
         # 设置根日志器
         root_logger = logging.getLogger()
         root_logger.setLevel(log_level)
+
+        # 清除现有处理器，避免重复
+        root_logger.handlers = []
 
         # 控制台处理器
         console_handler = logging.StreamHandler(sys.stdout)
@@ -119,6 +122,22 @@ class LLMTrainer:
         file_handler.setLevel(log_level)
         file_handler.setFormatter(formatter)
         root_logger.addHandler(file_handler)
+
+        # 配置第三方库的日志级别，确保它们也能输出
+        third_party_loggers = [
+            "transformers",
+            "torch",
+            "deepspeed",
+            "accelerate",
+            "datasets",
+        ]
+        for logger_name in third_party_loggers:
+            tp_logger = logging.getLogger(logger_name)
+            tp_logger.setLevel(log_level)
+            # 如果第三方库没有处理器，添加我们的处理器
+            if not tp_logger.handlers:
+                tp_logger.addHandler(console_handler)
+                tp_logger.addHandler(file_handler)
 
         logging.info(f"日志设置完成。日志文件: {log_file}")
 
