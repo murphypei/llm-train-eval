@@ -13,7 +13,10 @@
 #   ./run_train.sh --task my-task --platform ai      # 在AI平台运行
 #
 
-set -eux
+set -x
+
+echo ""
+echo "开始训练..."
 
 # 获取脚本所在目录（项目根目录）
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -78,6 +81,12 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+echo ""
+echo "参数解析完成"
+echo "TASK_NAME=${TASK_NAME}"
+echo "DEVICES=${DEVICES}"
+echo "PLATFORM=${PLATFORM}"
+
 # 检查任务名称
 if [[ -z "$TASK_NAME" ]]; then
     echo "错误: 请指定任务名称"
@@ -123,13 +132,19 @@ else
 fi
 
 # 切换到任务目录
+echo "切换目录前: $(pwd)"
 cd "$TASK_DIR"
+echo "切换目录后: $(pwd)"
 
 # 处理GPU设备选择
+echo "开始检测GPU设备..."
 if [[ -z "$DEVICES" ]]; then
     # 未指定，自动检测所有可用GPU
+    echo "未指定DEVICES，尝试检测GPU..."
     if command -v nvidia-smi &> /dev/null; then
-        NUM_GPUS=$(nvidia-smi -L | wc -l)
+        echo "nvidia-smi 可用"
+        NUM_GPUS=$(nvidia-smi -L 2>/dev/null | wc -l) || NUM_GPUS=0
+        echo "检测到 ${NUM_GPUS} 个GPU"
         # 生成设备列表 0,1,2...
         DEVICES=$(seq -s ',' 0 $((NUM_GPUS - 1)))
     else
@@ -166,6 +181,14 @@ if [[ -z "${MASTER_PORT+x}" ]]; then
 fi
 
 # 构建训练命令
+echo ""
+echo "准备启动训练..."
+echo "NUM_GPUS=${NUM_GPUS}"
+echo "TRAIN_SCRIPT=${TRAIN_SCRIPT}"
+echo "CONFIG_FILE=${CONFIG_FILE}"
+echo "当前目录=$(pwd)"
+echo "检查训练脚本是否存在: $(ls -la "${TRAIN_SCRIPT}" 2>/dev/null || echo '不存在')"
+
 if [[ "$NUM_GPUS" -gt 1 ]]; then
     # 多卡训练
     torchrun \
@@ -185,6 +208,10 @@ else
     python "${TRAIN_SCRIPT}" \
         --config "${CONFIG_FILE}"
 fi
+TRAIN_EXIT_CODE=$?
+echo ""
+echo "训练进程退出码: ${TRAIN_EXIT_CODE}"
 
 echo ""
 echo "训练任务完成: ${TASK_NAME}"
+exit ${TRAIN_EXIT_CODE}
