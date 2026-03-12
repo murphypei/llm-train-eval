@@ -34,13 +34,14 @@ LLM训练启动脚本
     --task NAME          任务名称 (train/tasks/目录下的任务文件夹名)
     --devices IDS        指定GPU设备ID,如 "0" 或 "0,1,2" (默认: 自动检测所有)
     --platform TYPE      平台类型: local 或 ai (默认: local)
+    --install-deps       启动前安装依赖 (AI平台会自动安装)
     --help, -h           显示此帮助信息
 
 示例:
     ./run_train.sh --task qwen3-sft                    # 使用所有可用GPU
     ./run_train.sh --task qwen3-sft --devices 0        # 使用GPU 0
     ./run_train.sh --task qwen3-sft --devices 0,1,2    # 使用GPU 0,1,2
-    ./run_train.sh --task qwen3-sft --platform ai      # AI平台模式
+    ./run_train.sh --task qwen3-sft --platform ai      # AI平台模式 (自动安装依赖)
 
 EOF
 }
@@ -49,6 +50,7 @@ EOF
 TASK_NAME=""
 DEVICES=""
 PLATFORM="local"
+INSTALL_DEPS=0
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -68,6 +70,10 @@ while [[ $# -gt 0 ]]; do
             PLATFORM="$2"
             shift 2
             ;;
+        --install-deps)
+            INSTALL_DEPS=1
+            shift
+            ;;
         -*)
             echo "错误: 未知选项 $1"
             show_help
@@ -80,6 +86,17 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# 安装依赖（如果需要）
+if [[ "$INSTALL_DEPS" -eq 1 || "$PLATFORM" == "ai" ]]; then
+    echo ""
+    echo "检测并安装依赖..."
+    # 自动检测 Python 版本 (cp310 或 cp311)
+    PYTHON_VERSION=$(python -c 'import sys; print(f"cp{sys.version_info.major}{sys.version_info.minor}")')
+    echo "检测到 Python 版本: $PYTHON_VERSION"
+    bash "${SCRIPT_DIR}/install_deps.sh" "$PYTHON_VERSION"
+    echo "依赖安装完成"
+fi
 
 echo ""
 echo "参数解析完成"

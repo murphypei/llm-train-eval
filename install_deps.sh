@@ -52,7 +52,3 @@ pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --tr
 pip install transformers_stream_generator -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
 
 echo "✅ 所有包安装完成！"
-
-# 确保脚本返回成功（即使有 WARNING 也不影响）
-# sleep 2h
-exit 0
