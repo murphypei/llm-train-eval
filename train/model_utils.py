@@ -9,7 +9,7 @@ from typing import Any, Dict
 
 import torch
 from config import DeepSpeedConfig, ModelConfig, TrainingConfig
-from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
 
 class ModelHandler:
@@ -57,10 +57,7 @@ class DeepseekHandler(ModelHandler):
         if self.config.use_flash_attention:
             load_kwargs["attn_implementation"] = "flash_attention_2"
 
-        model = AutoModelForCausalLM.from_pretrained(
-            model_path,
-            **load_kwargs
-        )
+        model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
 
         # Apply gradient checkpointing after loading if requested
         if self.config.gradient_checkpointing:
@@ -101,10 +98,7 @@ class Qwen3Handler(ModelHandler):
         if self.config.use_flash_attention:
             load_kwargs["attn_implementation"] = "flash_attention_2"
 
-        model = AutoModelForCausalLM.from_pretrained(
-            model_path,
-            **load_kwargs
-        )
+        model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
 
         # Apply gradient checkpointing after loading if requested
         if self.config.gradient_checkpointing:

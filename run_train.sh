@@ -15,9 +15,10 @@
 
 set -eux
 
-# 获取脚本所在目录
+# 获取脚本所在目录（项目根目录）
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TASKS_DIR="${SCRIPT_DIR}/tasks"
+TASKS_DIR="${SCRIPT_DIR}/train/tasks"
+TRAIN_SCRIPT="${SCRIPT_DIR}/train/train.py"
 
 # 显示帮助信息
 show_help() {
@@ -27,7 +28,7 @@ LLM训练启动脚本
 用法: ./run_train.sh --task <任务名称> [选项]
 
 选项:
-    --task NAME          任务名称 (tasks/目录下的任务文件夹名)
+    --task NAME          任务名称 (train/tasks/目录下的任务文件夹名)
     --devices IDS        指定GPU设备ID,如 "0" 或 "0,1,2" (默认: 自动检测所有)
     --platform TYPE      平台类型: local 或 ai (默认: local)
     --help, -h           显示此帮助信息
@@ -112,12 +113,10 @@ echo "配置文件: ${CONFIG_FILE}"
 echo "平台: ${PLATFORM}"
 echo "=========================================="
 
-# 如果平台是ai，先安装依赖
+# 设置平台变量
 if [[ "$PLATFORM" == "ai" ]]; then
     export PLATFORM="ai_platform"
     echo "模式: AI平台"
-    pip install -r "${SCRIPT_DIR}/../requirements.txt" -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
-    pip install transformers_stream_generator -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
 else
     export PLATFORM="local"
     echo "模式: 本地"
@@ -175,15 +174,15 @@ if [[ "$NUM_GPUS" -gt 1 ]]; then
         --node_rank="${NODE_RANK}" \
         --master_addr="${MASTER_ADDR}" \
         --master_port="${MASTER_PORT}" \
-        "${SCRIPT_DIR}/train.py" \
+        "${TRAIN_SCRIPT}" \
         --config "${CONFIG_FILE}"
 elif [[ "$NUM_GPUS" -eq 1 ]]; then
     # 单卡训练
-    python "${SCRIPT_DIR}/train.py" \
+    python "${TRAIN_SCRIPT}" \
         --config "${CONFIG_FILE}"
 else
     # CPU训练
-    python "${SCRIPT_DIR}/train.py" \
+    python "${TRAIN_SCRIPT}" \
         --config "${CONFIG_FILE}"
 fi
 
