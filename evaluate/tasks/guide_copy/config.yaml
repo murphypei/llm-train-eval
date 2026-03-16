@@ -1,0 +1,112 @@
+# guide_copy 任务评测配置
+
+# 数据适配器配置
+adapter:
+  module: "adapter"  # 适配器模块名（相对于任务目录）
+  class: "GuideCopyAdapter"
+  create_func: "create_adapter"
+
+# 评测数据配置
+data:
+  # 默认数据文件路径（相对于任务目录）
+  default_file: "batch_result_0314.csv"
+  # 支持的文件格式
+  formats: ["csv"]
+
+# 评测维度配置
+metrics:
+  # ========== Prompt 1 文本长度分布 ==========
+  - name: "prompt_1_text_length"
+    type: "LengthDistribution"
+    description: "Prompt 1 生成文本长度分布统计"
+    params:
+      field: "prompt_1_text"
+      ranges:
+        - [0, 50]
+        - [50, 60]
+        - [60, 70]
+        - [70, 80]
+        - [80, null]  # null 表示无穷大
+      range_labels: ["<50", "50-60", "60-70", "70-80", ">80"]
+
+  # ========== Prompt 2 文本长度分布 ==========
+  - name: "prompt_2_text_length"
+    type: "LengthDistribution"
+    description: "Prompt 2 生成文本长度分布统计"
+    params:
+      field: "prompt_2_text"
+      ranges:
+        - [0, 50]
+        - [50, 60]
+        - [60, 70]
+        - [70, 80]
+        - [80, null]
+      range_labels: ["<50", "50-60", "60-70", "70-80", ">80"]
+
+  # ========== Prompt 3 文本长度分布 ==========
+  - name: "prompt_3_text_length"
+    type: "LengthDistribution"
+    description: "Prompt 3 生成文本长度分布统计"
+    params:
+      field: "prompt_3_text"
+      ranges:
+        - [0, 50]
+        - [50, 60]
+        - [60, 70]
+        - [70, 80]
+        - [80, null]
+      range_labels: ["<50", "50-60", "60-70", "70-80", ">80"]
+
+  # ========== Prompt 1 Highlights 数量分布 ==========
+  - name: "prompt_1_highlights_count"
+    type: "ListLengthDistribution"
+    description: "Prompt 1 Highlights 元素数量分布统计"
+    params:
+      field: "prompt_1_highlights"
+      ranges:
+        - [0, 1]
+        - [1, 2]
+        - [2, 3]
+        - [3, 4]
+        - [4, null]
+      range_labels: ["0", "1", "2", "3", ">3"]
+      parse_json: true
+
+  # ========== Prompt 2 Highlights 数量分布 ==========
+  - name: "prompt_2_highlights_count"
+    type: "ListLengthDistribution"
+    description: "Prompt 2 Highlights 元素数量分布统计"
+    params:
+      field: "prompt_2_highlights"
+      ranges:
+        - [0, 1]
+        - [1, 2]
+        - [2, 3]
+        - [3, 4]
+        - [4, null]
+      range_labels: ["0", "1", "2", "3", ">3"]
+      parse_json: true
+
+  # ========== Prompt 3 Highlights 数量分布 ==========
+  - name: "prompt_3_highlights_count"
+    type: "ListLengthDistribution"
+    description: "Prompt 3 Highlights 元素数量分布统计"
+    params:
+      field: "prompt_3_highlights"
+      ranges:
+        - [0, 1]
+        - [1, 2]
+        - [2, 3]
+        - [3, 4]
+        - [4, null]
+      range_labels: ["0", "1", "2", "3", ">3"]
+      parse_json: true
+
+# 输出配置
+output:
+  # 结果保存目录
+  save_dir: "results"
+  # 输出格式: json, csv, html
+  formats: ["json", "html"]
+  # 是否打印详细结果
+  verbose: true
