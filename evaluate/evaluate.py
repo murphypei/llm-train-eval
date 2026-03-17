@@ -314,11 +314,23 @@ class TaskEvaluator:
         description = config.get("description", "")
         metric_type = config.get("type", "")
 
+        # 检查是否启用详细输出（默认开启）
+        output_config = self.config.get("output", {})
+        verbose = output_config.get("verbose", True)
+
         print(f"\n{'=' * 60}")
         print(f"📊 {name}")
         if description:
             print(f"   {description}")
         print(f"{'=' * 60}")
+
+        if not verbose:
+            # 静默模式：只打印最简洁的信息
+            if "pass_rate" in result:
+                print(f"  通过率: {result.get('pass_rate', 0):.1f}%")
+            elif "avg_score" in result:
+                print(f"  平均分: {result.get('avg_score', 0):.2f}")
+            return
 
         # 判断结果类型：分布型或 LLM Judge 型
         if "distribution" in result:
@@ -337,6 +349,26 @@ class TaskEvaluator:
                 pct = distribution_pct.get(label, 0)
                 bar = "█" * int(pct / 2)  # 简单可视化
                 print(f"  {label:10s}: {count:6d} ({pct:5.1f}%) {bar}")
+        elif "pass_rate" in result and "pass_count" in result:
+            # HighlightsContinuity 类型结果
+            total = result.get("total_count", 0)
+            pass_count = result.get("pass_count", 0)
+            fail_count = result.get("fail_count", 0)
+            pass_rate = result.get("pass_rate", 0)
+
+            print(f"评测样本: {total} 条")
+            print(f"\n通过统计:")
+            print(f"  通过: {pass_count} 条")
+            print(f"  失败: {fail_count} 条")
+            print(f"  通过率: {pass_rate:.1f}%")
+
+            # 打印失败原因分布
+            failure_breakdown = result.get("failure_breakdown", {})
+            if failure_breakdown:
+                print(f"\n失败原因分布:")
+                for reason, count in failure_breakdown.items():
+                    print(f"  {reason}: {count} 条")
+
         elif "avg_score" in result:
             # LLM Judge 型结果
             total = result.get("total_count", 0)

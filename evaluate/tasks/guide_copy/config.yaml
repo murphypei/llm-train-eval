@@ -12,6 +12,8 @@ output:
   dir: "results"
   # 输出格式
   formats: ["json", "html"]
+  # 是否打印详细评测结果到控制台
+  verbose: true  # 设为 false 只保留基本信息
 
 # ========== 评测样本配置 ==========
 sampling:
