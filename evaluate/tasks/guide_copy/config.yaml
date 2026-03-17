@@ -19,6 +19,12 @@ sampling:
   # LLM Judge 类指标采样评测（控制成本）
   max_samples: 10  # LLM Judge 指标最多评测的样本数
 
+# ========== LLM Judge 开关 ==========
+llm_judge:
+  # 是否启用 LLM Judge 评测（准确性、完整性等）
+  # 设为 false 可跳过所有 LLM 相关评测，避免限流问题
+  enabled: true
+
 # ========== 数据适配器配置 ==========
 adapter:
   module: "adapter"

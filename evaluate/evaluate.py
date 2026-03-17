@@ -145,8 +145,20 @@ class TaskEvaluator:
         # 收集所有 bad cases
         all_bad_cases = []
 
+        # 获取 LLM Judge 配置（默认启用）
+        llm_judge_config = self.config.get("llm_judge", {})
+        llm_judge_enabled = llm_judge_config.get("enabled", True)
+
+        # 定义 LLM Judge 类型
+        llm_judge_types = ["create_relevance_metric", "create_accuracy_metric", "create_completeness_metric", "LLMJudge"]
+
         # 执行每个评测维度
         for metric_config in self.config.get("metrics", []):
+            # 如果 LLM Judge 被禁用，跳过 LLM 相关评测
+            if not llm_judge_enabled and metric_config.get("type") in llm_judge_types:
+                print(f"\n⏭️  跳过 LLM Judge 评测: {metric_config.get('name', 'unknown')} (已禁用)")
+                continue
+
             metric_result = self._run_metric(metric_config, data_items)
             results["metrics"].append(metric_result)
 
