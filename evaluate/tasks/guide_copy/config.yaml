@@ -19,13 +19,13 @@ output:
 sampling:
   # 统计类指标（长度分布等）评测全部样本
   # LLM Judge 类指标采样评测（控制成本）
-  max_samples: 10  # LLM Judge 指标最多评测的样本数
+  max_samples: 10000  # LLM Judge 指标最多评测的样本数
 
 # ========== LLM Judge 开关 ==========
 llm_judge:
   # 是否启用 LLM Judge 评测（准确性、完整性等）
   # 设为 false 可跳过所有 LLM 相关评测，避免限流问题
-  enabled: false
+  enabled: true
   # 请求间隔秒数（限流控制）
   # 例如：0.5 表示每 0.5 秒发送一个请求，1.0 表示每秒一个请求
   request_interval: 5

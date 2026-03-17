@@ -8,7 +8,7 @@ from evaluate.metrics.llm_judge_metric import LLMJudgeMetric
 
 
 def create_relevance_metric(
-    input_field: str = "input_info", output_field: str = "prompt_1_text", max_samples: int = None
+    input_field: str = "input_info", output_field: str = "prompt_1_text", max_samples: int = None, request_interval: float = 0.0
 ) -> LLMJudgeMetric:
     """
     创建相关性评测指标
@@ -55,11 +55,12 @@ def create_relevance_metric(
         score_range=(1, 5),
         threshold=3.0,
         max_samples=max_samples,
+        request_interval=request_interval,
     )
 
 
 def create_accuracy_metric(
-    input_field: str = "input_info", output_field: str = "prompt_1_text", max_samples: int = None
+    input_field: str = "input_info", output_field: str = "prompt_1_text", max_samples: int = None, request_interval: float = 0.0
 ) -> LLMJudgeMetric:
     """
     创建信息准确性评测指标
@@ -118,11 +119,12 @@ def create_accuracy_metric(
         score_range=(1, 5),
         threshold=4.0,  # 信息准确性要求较高
         max_samples=max_samples,
+        request_interval=request_interval,
     )
 
 
 def create_completeness_metric(
-    input_field: str = "input_info", output_field: str = "prompt_1_text", max_samples: int = None
+    input_field: str = "input_info", output_field: str = "prompt_1_text", max_samples: int = None, request_interval: float = 0.0
 ) -> LLMJudgeMetric:
     """
     创建完整性评测指标
@@ -175,4 +177,5 @@ def create_completeness_metric(
         score_range=(1, 5),
         threshold=3.0,
         max_samples=max_samples,
+        request_interval=request_interval,
     )
