@@ -22,6 +22,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from evaluate.metrics.highlights_continuity_metric import HighlightsContinuityMetric
 from evaluate.metrics.length_distribution import LengthDistributionMetric
 from evaluate.metrics.list_length_distribution import ListLengthDistributionMetric
 from evaluate.metrics.llm_judge_metric import LLMJudgeMetric
@@ -36,6 +37,7 @@ class TaskEvaluator:
 
     # 支持的指标类型映射
     METRIC_REGISTRY = {
+        "HighlightsContinuity": HighlightsContinuityMetric,
         "LengthDistribution": LengthDistributionMetric,
         "ListLengthDistribution": ListLengthDistributionMetric,
         "LLMJudge": LLMJudgeMetric,
@@ -140,6 +142,9 @@ class TaskEvaluator:
         # 获取数据项列表（从标准格式中提取 fields）
         data_items = [item.get("fields", item) for item in data]
 
+        # 收集所有 bad cases
+        all_bad_cases = []
+
         # 执行每个评测维度
         for metric_config in self.config.get("metrics", []):
             metric_result = self._run_metric(metric_config, data_items)
@@ -148,12 +153,92 @@ class TaskEvaluator:
             # 打印结果
             self._print_metric_result(metric_result)
 
+            # 收集 bad cases
+            bad_cases = self._extract_bad_cases(metric_config, metric_result)
+            all_bad_cases.extend(bad_cases)
+
         # 保存结果
         output_config = self.config.get("output", {})
         output_dir = self.task_dir / output_config.get("dir", "results")
         self._save_results(results, output_dir)
 
+        # 保存 bad cases
+        if all_bad_cases:
+            self._save_bad_cases(all_bad_cases, output_dir)
+
         return results
+
+    def _extract_bad_cases(self, metric_config: Dict[str, Any], metric_result: Dict[str, Any]) -> List[Dict]:
+        """从评测结果中提取 bad cases"""
+        bad_cases = []
+        metric_name = metric_config.get("name", "unknown")
+        metric_type = metric_config.get("type", "unknown")
+
+        # HighlightsContinuity 类型的 bad case 提取
+        if metric_type == "HighlightsContinuity":
+            for result in metric_result.get("results", []):
+                if not result.get("passed", True):
+                    bad_case = {
+                        "metric_name": metric_name,
+                        "metric_type": metric_type,
+                        "index": result.get("index"),
+                        "text": result.get("text"),
+                        "highlights": result.get("highlights"),
+                        "failure_reasons": result.get("failure_reasons", []),
+                        "details": result.get("details", []),
+                    }
+                    bad_cases.append(bad_case)
+
+        # LLM Judge 类型的 bad case 提取（未通过的）
+        elif metric_type in ["create_relevance_metric", "create_accuracy_metric", "create_completeness_metric", "LLMJudge"]:
+            for result in metric_result.get("results", []):
+                if not result.get("passed", True):
+                    bad_case = {
+                        "metric_name": metric_name,
+                        "metric_type": metric_type,
+                        "index": result.get("index"),
+                        "input": result.get("input"),
+                        "output": result.get("output"),
+                        "score": result.get("score"),
+                        "threshold": metric_result.get("threshold"),
+                        "reason": result.get("reason"),
+                    }
+                    bad_cases.append(bad_case)
+
+        return bad_cases
+
+    def _save_bad_cases(self, bad_cases: List[Dict], output_dir: Path):
+        """保存 bad cases 到 JSON 文件"""
+        output_dir = Path(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        # 按 metric_name 分类
+        categorized_bad_cases = {}
+        for case in bad_cases:
+            metric_name = case.get("metric_name", "unknown")
+            if metric_name not in categorized_bad_cases:
+                categorized_bad_cases[metric_name] = []
+            categorized_bad_cases[metric_name].append(case)
+
+        # 保存到文件
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        bad_case_path = output_dir / f"bad_cases_{timestamp}.json"
+
+        bad_case_data = {
+            "task": self.task_name,
+            "timestamp": datetime.now().isoformat(),
+            "total_bad_cases": len(bad_cases),
+            "categorized": categorized_bad_cases,
+        }
+
+        with open(bad_case_path, "w", encoding="utf-8") as f:
+            json.dump(bad_case_data, f, ensure_ascii=False, indent=2)
+
+        print(f"\n⚠️ 发现 {len(bad_cases)} 个异常案例，已保存: {bad_case_path}")
+
+        # 打印各类别数量
+        for metric_name, cases in categorized_bad_cases.items():
+            print(f"  - {metric_name}: {len(cases)} 条")
 
     def _load_task_metrics_module(self):
         """加载任务特定的指标模块"""
@@ -180,7 +265,8 @@ class TaskEvaluator:
         params = metric_config.get("params", {}).copy()
 
         # 如果是 LLM Judge 类型，添加全局采样配置
-        if metric_type not in ["LengthDistribution", "ListLengthDistribution"]:
+        llm_judge_types = ["create_relevance_metric", "create_accuracy_metric", "create_completeness_metric", "LLMJudge"]
+        if metric_type in llm_judge_types:
             sampling_config = self.config.get("sampling", {})
             if "max_samples" in sampling_config and "max_samples" not in params:
                 params["max_samples"] = sampling_config["max_samples"]

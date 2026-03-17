@@ -114,13 +114,37 @@ metrics:
       range_labels: ["0", "1", "2", "3", ">3"]
       parse_json: true
 
-  # ---------- Prompt 1 LLM Judge 相关性评测 ----------
-  - name: "prompt_1_relevance"
-    type: "create_relevance_metric"
-    description: "Prompt 1 文案与预设问题的相关性评测"
+  # ---------- Prompt 1 Highlights 连续性评测 ----------
+  - name: "prompt_1_highlights_continuity"
+    type: "HighlightsContinuity"
+    description: "Prompt 1 Highlights 是否是对应 text 的连续子串"
     params:
-      input_field: "input_info"
-      output_field: "prompt_1_text"
+      text_field: "prompt_1_text"
+      highlights_field: "prompt_1_highlights"
+
+  # ---------- Prompt 2 Highlights 连续性评测 ----------
+  - name: "prompt_2_highlights_continuity"
+    type: "HighlightsContinuity"
+    description: "Prompt 2 Highlights 是否是对应 text 的连续子串"
+    params:
+      text_field: "prompt_2_text"
+      highlights_field: "prompt_2_highlights"
+
+  # ---------- Prompt 3 Highlights 连续性评测 ----------
+  - name: "prompt_3_highlights_continuity"
+    type: "HighlightsContinuity"
+    description: "Prompt 3 Highlights 是否是对应 text 的连续子串"
+    params:
+      text_field: "prompt_3_text"
+      highlights_field: "prompt_3_highlights"
+
+  # ---------- Prompt 1 LLM Judge 相关性评测 ----------
+  # - name: "prompt_1_relevance"
+  #   type: "create_relevance_metric"
+  #   description: "Prompt 1 文案与预设问题的相关性评测"
+  #   params:
+  #     input_field: "input_info"
+  #     output_field: "prompt_1_text"
 
   # ---------- Prompt 1 LLM Judge 准确性评测 ----------
   - name: "prompt_1_accuracy"
@@ -130,13 +154,21 @@ metrics:
       input_field: "input_info"
       output_field: "prompt_1_text"
 
-  # ---------- Prompt 2 LLM Judge 相关性评测 ----------
-  - name: "prompt_2_relevance"
-    type: "create_relevance_metric"
-    description: "Prompt 2 文案与预设问题的相关性评测"
+  # ---------- Prompt 1 LLM Judge 完整性评测 ----------
+  - name: "prompt_1_completeness"
+    type: "create_completeness_metric"
+    description: "Prompt 1 文案完整性评测（打招呼、主题、字数等）"
     params:
       input_field: "input_info"
-      output_field: "prompt_2_text"
+      output_field: "prompt_1_text"
+
+  # ---------- Prompt 2 LLM Judge 相关性评测 ----------
+  # - name: "prompt_2_relevance"
+  #   type: "create_relevance_metric"
+  #   description: "Prompt 2 文案与预设问题的相关性评测"
+  #   params:
+  #     input_field: "input_info"
+  #     output_field: "prompt_2_text"
 
   # ---------- Prompt 2 LLM Judge 准确性评测 ----------
   - name: "prompt_2_accuracy"
@@ -146,18 +178,34 @@ metrics:
       input_field: "input_info"
       output_field: "prompt_2_text"
 
-  # ---------- Prompt 3 LLM Judge 相关性评测 ----------
-  - name: "prompt_3_relevance"
-    type: "create_relevance_metric"
-    description: "Prompt 3 文案与预设问题的相关性评测"
+  # ---------- Prompt 2 LLM Judge 完整性评测 ----------
+  - name: "prompt_2_completeness"
+    type: "create_completeness_metric"
+    description: "Prompt 2 文案完整性评测（打招呼、主题、字数等）"
     params:
       input_field: "input_info"
-      output_field: "prompt_3_text"
+      output_field: "prompt_2_text"
+
+  # ---------- Prompt 3 LLM Judge 相关性评测 ----------
+  # - name: "prompt_3_relevance"
+  #   type: "create_relevance_metric"
+  #   description: "Prompt 3 文案与预设问题的相关性评测"
+  #   params:
+  #     input_field: "input_info"
+  #     output_field: "prompt_3_text"
 
   # ---------- Prompt 3 LLM Judge 准确性评测 ----------
   - name: "prompt_3_accuracy"
     type: "create_accuracy_metric"
     description: "Prompt 3 文案信息准确性评测（时间、天气、用户信息）"
+    params:
+      input_field: "input_info"
+      output_field: "prompt_3_text"
+
+  # ---------- Prompt 3 LLM Judge 完整性评测 ----------
+  - name: "prompt_3_completeness"
+    type: "create_completeness_metric"
+    description: "Prompt 3 文案完整性评测（打招呼、主题、字数等）"
     params:
       input_field: "input_info"
       output_field: "prompt_3_text"

@@ -13,7 +13,7 @@ import requests
 
 def call_vip_llm(
     messages,
-    model="Kimi-K2.5",
+    model="Qwen3-235B-A22B",
     max_token=8192,
     temperature=0,
     top_p=0.95,
@@ -35,7 +35,7 @@ def call_vip_llm(
         "max_tokens": max_token,
         "stream": False,
         # 关闭思考
-        # "chat_template_kwargs": {"enable_thinking": False},
+        "chat_template_kwargs": {"enable_thinking": False},
     }
 
     for attempt in range(max_retries):
