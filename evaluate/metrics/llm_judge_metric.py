@@ -97,6 +97,7 @@ class LLMJudgeMetric:
         threshold: float = 3.0,
         model: str = "Qwen3-235B-A22B",
         max_samples: Optional[int] = None,
+        request_interval: float = 0.0,
     ):
         """
         Args:
@@ -109,6 +110,7 @@ class LLMJudgeMetric:
             threshold: 及格分数线
             model: 使用的 LLM 模型
             max_samples: 最大评测样本数（None 表示全部）
+            request_interval: 请求间隔秒数（用于限流控制，默认0不限制）
         """
         self.name = name
         self.criteria = criteria
@@ -119,6 +121,7 @@ class LLMJudgeMetric:
         self.threshold = threshold
         self.model = model
         self.max_samples = max_samples
+        self.request_interval = request_interval
         self.results: List[Dict] = []
 
     def measure(self, data_list: List[dict]) -> Dict[str, Any]:
@@ -150,6 +153,10 @@ class LLMJudgeMetric:
         print("-" * 60)
 
         for idx, item in sample_data:
+            # 请求间隔控制（限流）
+            if self.request_interval > 0 and idx > 0:
+                time.sleep(self.request_interval)
+
             input_info = self._get_field_value(item, self.input_field)
             output_text = self._get_field_value(item, self.output_field)
 

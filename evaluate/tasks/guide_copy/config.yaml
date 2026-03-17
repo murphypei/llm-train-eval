@@ -4,7 +4,7 @@
 # ========== 数据配置 ==========
 data:
   # 数据文件路径（相对于任务目录）
-  file: "batch_result_0314.csv"
+  file: "batch_result_0317.csv"
 
 # ========== 输出配置 ==========
 output:
@@ -25,7 +25,10 @@ sampling:
 llm_judge:
   # 是否启用 LLM Judge 评测（准确性、完整性等）
   # 设为 false 可跳过所有 LLM 相关评测，避免限流问题
-  enabled: true
+  enabled: false
+  # 请求间隔秒数（限流控制）
+  # 例如：0.5 表示每 0.5 秒发送一个请求，1.0 表示每秒一个请求
+  request_interval: 5
 
 # ========== 数据适配器配置 ==========
 adapter:

@@ -276,12 +276,16 @@ class TaskEvaluator:
         metric_type = metric_config["type"]
         params = metric_config.get("params", {}).copy()
 
-        # 如果是 LLM Judge 类型，添加全局采样配置
+        # 如果是 LLM Judge 类型，添加全局采样配置和限流配置
         llm_judge_types = ["create_relevance_metric", "create_accuracy_metric", "create_completeness_metric", "LLMJudge"]
         if metric_type in llm_judge_types:
             sampling_config = self.config.get("sampling", {})
             if "max_samples" in sampling_config and "max_samples" not in params:
                 params["max_samples"] = sampling_config["max_samples"]
+            # 添加请求间隔配置（限流控制）
+            llm_judge_config = self.config.get("llm_judge", {})
+            if "request_interval" in llm_judge_config and "request_interval" not in params:
+                params["request_interval"] = llm_judge_config["request_interval"]
 
         # 获取指标类
         if metric_type in self.METRIC_REGISTRY:
