@@ -6,8 +6,10 @@
 
 from .length_distribution import LengthDistributionMetric
 from .list_length_distribution import ListLengthDistributionMetric
+from .llm_judge_metric import LLMJudgeMetric
 
 __all__ = [
     "LengthDistributionMetric",
     "ListLengthDistributionMetric",
+    "LLMJudgeMetric",
 ]

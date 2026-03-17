@@ -1,17 +1,11 @@
 """
-基于 DeepEval 的评测主入口
+模型评测主入口
 
 支持通过配置文件驱动评测流程
 
 Usage:
-    # 评测指定任务
+    # 评测指定任务（所有配置从 config.yaml 读取）
     python -m evaluate.evaluate --task guide_copy
-
-    # 评测指定数据文件
-    python -m evaluate.evaluate --task guide_copy --data path/to/data.csv
-
-    # 指定输出目录
-    python -m evaluate.evaluate --task guide_copy --output results/
 """
 
 import argparse
@@ -30,6 +24,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from evaluate.metrics.length_distribution import LengthDistributionMetric
 from evaluate.metrics.list_length_distribution import ListLengthDistributionMetric
+from evaluate.metrics.llm_judge_metric import LLMJudgeMetric
 
 
 class TaskEvaluator:
@@ -43,6 +38,7 @@ class TaskEvaluator:
     METRIC_REGISTRY = {
         "LengthDistribution": LengthDistributionMetric,
         "ListLengthDistribution": ListLengthDistributionMetric,
+        "LLMJudge": LLMJudgeMetric,
     }
 
     def __init__(self, task_name: str, task_dir: Optional[Path] = None):
@@ -55,6 +51,7 @@ class TaskEvaluator:
         self.task_dir = task_dir or Path(__file__).parent / "tasks" / task_name
         self.config: Dict[str, Any] = {}
         self.adapter = None
+        self.task_metrics_module = None
 
     def load_config(self, config_path: Optional[Path] = None) -> "TaskEvaluator":
         """
@@ -107,24 +104,22 @@ class TaskEvaluator:
 
         return self
 
-    def run(self, data_path: Optional[Path] = None, output_dir: Optional[Path] = None) -> Dict[str, Any]:
+    def run(self) -> Dict[str, Any]:
         """
         执行评测
 
-        Args:
-            data_path: 数据文件路径（默认使用配置中的 default_file）
-            output_dir: 输出目录
+        所有配置从 self.config 中读取
 
         Returns:
             评测结果字典
         """
-        # 确定数据文件路径
-        if data_path is None:
-            default_file = self.config.get("data", {}).get("default_file")
-            if default_file:
-                data_path = self.task_dir / default_file
-            else:
-                raise ValueError("未指定数据文件路径，且配置中无 default_file")
+        # 从配置中读取数据文件路径
+        data_config = self.config.get("data", {})
+        data_file = data_config.get("file", "data.csv")
+        data_path = self.task_dir / data_file
+
+        if not data_path.exists():
+            raise FileNotFoundError(f"数据文件不存在: {data_path}")
 
         # 加载数据
         print(f"加载数据: {data_path}")
@@ -154,21 +149,52 @@ class TaskEvaluator:
             self._print_metric_result(metric_result)
 
         # 保存结果
-        if output_dir:
-            self._save_results(results, output_dir)
+        output_config = self.config.get("output", {})
+        output_dir = self.task_dir / output_config.get("dir", "results")
+        self._save_results(results, output_dir)
 
         return results
+
+    def _load_task_metrics_module(self):
+        """加载任务特定的指标模块"""
+        if self.task_metrics_module is not None:
+            return self.task_metrics_module
+
+        metrics_module_path = self.task_dir / "metrics.py"
+        if not metrics_module_path.exists():
+            return None
+
+        spec = importlib.util.spec_from_file_location(f"task_metrics_{self.task_name}", metrics_module_path)
+        if spec is None or spec.loader is None:
+            return None
+
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[f"task_metrics_{self.task_name}"] = module
+        spec.loader.exec_module(module)
+        self.task_metrics_module = module
+        return module
 
     def _run_metric(self, metric_config: Dict[str, Any], data_items: List[Dict]) -> Dict[str, Any]:
         """执行单个评测维度"""
         metric_type = metric_config["type"]
-        params = metric_config.get("params", {})
+        params = metric_config.get("params", {}).copy()
+
+        # 如果是 LLM Judge 类型，添加全局采样配置
+        if metric_type not in ["LengthDistribution", "ListLengthDistribution"]:
+            sampling_config = self.config.get("sampling", {})
+            if "max_samples" in sampling_config and "max_samples" not in params:
+                params["max_samples"] = sampling_config["max_samples"]
 
         # 获取指标类
-        if metric_type not in self.METRIC_REGISTRY:
-            raise ValueError(f"不支持的指标类型: {metric_type}")
-
-        metric_class = self.METRIC_REGISTRY[metric_type]
+        if metric_type in self.METRIC_REGISTRY:
+            metric_class = self.METRIC_REGISTRY[metric_type]
+        else:
+            # 尝试从任务特定模块加载
+            task_module = self._load_task_metrics_module()
+            if task_module and hasattr(task_module, metric_type):
+                metric_class = getattr(task_module, metric_type)
+            else:
+                raise ValueError(f"不支持的指标类型: {metric_type}")
 
         # 处理 ranges 参数（将 null 转为 inf）
         if "ranges" in params:
@@ -188,6 +214,7 @@ class TaskEvaluator:
         config = result.get("config", {})
         name = config.get("name", result.get("metric_name", "Unknown"))
         description = config.get("description", "")
+        metric_type = config.get("type", "")
 
         print(f"\n{'=' * 60}")
         print(f"📊 {name}")
@@ -195,21 +222,55 @@ class TaskEvaluator:
             print(f"   {description}")
         print(f"{'=' * 60}")
 
-        # 打印分布
-        distribution = result.get("distribution", {})
-        distribution_pct = result.get("distribution_pct", {})
-        total = result.get("total_count", 0)
+        # 判断结果类型：分布型或 LLM Judge 型
+        if "distribution" in result:
+            # 分布型结果
+            distribution = result.get("distribution", {})
+            distribution_pct = result.get("distribution_pct", {})
+            total = result.get("total_count", 0)
 
-        print(f"总计: {total} 条")
-        print(f"\n分布统计:")
+            print(f"总计: {total} 条")
+            print(f"\n分布统计:")
 
-        # 按标签顺序打印
-        labels = config.get("params", {}).get("range_labels", list(distribution.keys()))
-        for label in labels:
-            count = distribution.get(label, 0)
-            pct = distribution_pct.get(label, 0)
-            bar = "█" * int(pct / 2)  # 简单可视化
-            print(f"  {label:10s}: {count:6d} ({pct:5.1f}%) {bar}")
+            # 按标签顺序打印
+            labels = config.get("params", {}).get("range_labels", list(distribution.keys()))
+            for label in labels:
+                count = distribution.get(label, 0)
+                pct = distribution_pct.get(label, 0)
+                bar = "█" * int(pct / 2)  # 简单可视化
+                print(f"  {label:10s}: {count:6d} ({pct:5.1f}%) {bar}")
+        elif "avg_score" in result:
+            # LLM Judge 型结果
+            total = result.get("total_count", 0)
+            avg_score = result.get("avg_score", 0)
+            pass_rate = result.get("pass_rate", 0)
+            threshold = result.get("threshold", 0)
+            min_score = result.get("min_score", 0)
+            max_score = result.get("max_score", 0)
+            passed = result.get("passed_count", 0)
+            failed = result.get("failed_count", 0)
+
+            print(f"评测样本: {total} 条")
+            print(f"\n评分统计:")
+            print(f"  平均分: {avg_score:.2f} (范围: {min_score}-{max_score})")
+            print(f"  及格线: {threshold}")
+            print(f"  通过率: {pass_rate:.1f}% ({passed}/{total})")
+            print(f"  未通过: {failed} 条")
+
+            # 打印部分评测详情
+            results_detail = result.get("results", [])
+            if results_detail:
+                print(f"\n评测样例 (前3条):")
+                for r in results_detail[:3]:
+                    status = "✓" if r.get("passed") else "✗"
+                    score = r.get("score", 0)
+                    reason = r.get("reason", "")
+                    output_preview = r.get("output", "")[:50]
+                    print(f"  {status} 分数:{score:.0f} | {output_preview}...")
+                    print(f"     理由: {reason[:60]}...")
+        else:
+            # 其他类型结果，直接打印关键字段
+            print(f"结果: {result}")
 
     def _save_results(self, results: Dict[str, Any], output_dir: Path):
         """保存评测结果"""
@@ -390,30 +451,12 @@ class TaskEvaluator:
 
 def main():
     """主入口"""
-    parser = argparse.ArgumentParser(description="基于 DeepEval 的模型评测工具")
+    parser = argparse.ArgumentParser(description="模型评测工具 - 所有配置从 config.yaml 读取")
     parser.add_argument(
         "--task",
         type=str,
         required=True,
         help="任务名称（对应 evaluate/tasks/ 下的目录名）",
-    )
-    parser.add_argument(
-        "--data",
-        type=str,
-        default=None,
-        help="数据文件路径（覆盖配置中的 default_file）",
-    )
-    parser.add_argument(
-        "--output",
-        type=str,
-        default=None,
-        help="输出目录（默认任务目录下的 results/）",
-    )
-    parser.add_argument(
-        "--config",
-        type=str,
-        default=None,
-        help="配置文件路径（默认任务目录下的 config.yaml）",
     )
 
     args = parser.parse_args()
@@ -421,24 +464,14 @@ def main():
     # 创建评测器
     evaluator = TaskEvaluator(args.task)
 
-    # 加载配置
-    config_path = Path(args.config) if args.config else None
-    evaluator.load_config(config_path)
+    # 加载配置（从 task_dir/config.yaml）
+    evaluator.load_config()
 
     # 加载适配器
     evaluator.load_adapter()
 
-    # 确定数据路径
-    data_path = Path(args.data) if args.data else None
-
-    # 确定输出目录
-    if args.output:
-        output_dir = Path(args.output)
-    else:
-        output_dir = evaluator.task_dir / "results"
-
     # 执行评测
-    results = evaluator.run(data_path=data_path, output_dir=output_dir)
+    results = evaluator.run()
 
     return results
 

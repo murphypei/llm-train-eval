@@ -1,21 +1,33 @@
 # guide_copy 任务评测配置
+# 所有评测相关的配置都集中在此文件中
 
-# 数据适配器配置
+# ========== 数据配置 ==========
+data:
+  # 数据文件路径（相对于任务目录）
+  file: "batch_result_0314.csv"
+
+# ========== 输出配置 ==========
+output:
+  # 结果保存目录（相对于任务目录）
+  dir: "results"
+  # 输出格式
+  formats: ["json", "html"]
+
+# ========== 评测样本配置 ==========
+sampling:
+  # 统计类指标（长度分布等）评测全部样本
+  # LLM Judge 类指标采样评测（控制成本）
+  max_samples: 10  # LLM Judge 指标最多评测的样本数
+
+# ========== 数据适配器配置 ==========
 adapter:
-  module: "adapter"  # 适配器模块名（相对于任务目录）
+  module: "adapter"
   class: "GuideCopyAdapter"
   create_func: "create_adapter"
 
-# 评测数据配置
-data:
-  # 默认数据文件路径（相对于任务目录）
-  default_file: "batch_result_0314.csv"
-  # 支持的文件格式
-  formats: ["csv"]
-
-# 评测维度配置
+# ========== 评测维度配置 ==========
 metrics:
-  # ========== Prompt 1 文本长度分布 ==========
+  # ---------- Prompt 1 文本长度分布 ----------
   - name: "prompt_1_text_length"
     type: "LengthDistribution"
     description: "Prompt 1 生成文本长度分布统计"
@@ -26,10 +38,10 @@ metrics:
         - [50, 60]
         - [60, 70]
         - [70, 80]
-        - [80, null]  # null 表示无穷大
+        - [80, null]
       range_labels: ["<50", "50-60", "60-70", "70-80", ">80"]
 
-  # ========== Prompt 2 文本长度分布 ==========
+  # ---------- Prompt 2 文本长度分布 ----------
   - name: "prompt_2_text_length"
     type: "LengthDistribution"
     description: "Prompt 2 生成文本长度分布统计"
@@ -43,7 +55,7 @@ metrics:
         - [80, null]
       range_labels: ["<50", "50-60", "60-70", "70-80", ">80"]
 
-  # ========== Prompt 3 文本长度分布 ==========
+  # ---------- Prompt 3 文本长度分布 ----------
   - name: "prompt_3_text_length"
     type: "LengthDistribution"
     description: "Prompt 3 生成文本长度分布统计"
@@ -57,7 +69,7 @@ metrics:
         - [80, null]
       range_labels: ["<50", "50-60", "60-70", "70-80", ">80"]
 
-  # ========== Prompt 1 Highlights 数量分布 ==========
+  # ---------- Prompt 1 Highlights 数量分布 ----------
   - name: "prompt_1_highlights_count"
     type: "ListLengthDistribution"
     description: "Prompt 1 Highlights 元素数量分布统计"
@@ -72,7 +84,7 @@ metrics:
       range_labels: ["0", "1", "2", "3", ">3"]
       parse_json: true
 
-  # ========== Prompt 2 Highlights 数量分布 ==========
+  # ---------- Prompt 2 Highlights 数量分布 ----------
   - name: "prompt_2_highlights_count"
     type: "ListLengthDistribution"
     description: "Prompt 2 Highlights 元素数量分布统计"
@@ -87,7 +99,7 @@ metrics:
       range_labels: ["0", "1", "2", "3", ">3"]
       parse_json: true
 
-  # ========== Prompt 3 Highlights 数量分布 ==========
+  # ---------- Prompt 3 Highlights 数量分布 ----------
   - name: "prompt_3_highlights_count"
     type: "ListLengthDistribution"
     description: "Prompt 3 Highlights 元素数量分布统计"
@@ -102,11 +114,50 @@ metrics:
       range_labels: ["0", "1", "2", "3", ">3"]
       parse_json: true
 
-# 输出配置
-output:
-  # 结果保存目录
-  save_dir: "results"
-  # 输出格式: json, csv, html
-  formats: ["json", "html"]
-  # 是否打印详细结果
-  verbose: true
+  # ---------- Prompt 1 LLM Judge 相关性评测 ----------
+  - name: "prompt_1_relevance"
+    type: "create_relevance_metric"
+    description: "Prompt 1 文案与预设问题的相关性评测"
+    params:
+      input_field: "input_info"
+      output_field: "prompt_1_text"
+
+  # ---------- Prompt 1 LLM Judge 准确性评测 ----------
+  - name: "prompt_1_accuracy"
+    type: "create_accuracy_metric"
+    description: "Prompt 1 文案信息准确性评测（时间、天气、用户信息）"
+    params:
+      input_field: "input_info"
+      output_field: "prompt_1_text"
+
+  # ---------- Prompt 2 LLM Judge 相关性评测 ----------
+  - name: "prompt_2_relevance"
+    type: "create_relevance_metric"
+    description: "Prompt 2 文案与预设问题的相关性评测"
+    params:
+      input_field: "input_info"
+      output_field: "prompt_2_text"
+
+  # ---------- Prompt 2 LLM Judge 准确性评测 ----------
+  - name: "prompt_2_accuracy"
+    type: "create_accuracy_metric"
+    description: "Prompt 2 文案信息准确性评测（时间、天气、用户信息）"
+    params:
+      input_field: "input_info"
+      output_field: "prompt_2_text"
+
+  # ---------- Prompt 3 LLM Judge 相关性评测 ----------
+  - name: "prompt_3_relevance"
+    type: "create_relevance_metric"
+    description: "Prompt 3 文案与预设问题的相关性评测"
+    params:
+      input_field: "input_info"
+      output_field: "prompt_3_text"
+
+  # ---------- Prompt 3 LLM Judge 准确性评测 ----------
+  - name: "prompt_3_accuracy"
+    type: "create_accuracy_metric"
+    description: "Prompt 3 文案信息准确性评测（时间、天气、用户信息）"
+    params:
+      input_field: "input_info"
+      output_field: "prompt_3_text"
