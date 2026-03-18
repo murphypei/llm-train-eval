@@ -11,6 +11,7 @@ Usage:
 import argparse
 import importlib.util
 import json
+import random
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -696,11 +697,24 @@ class TaskEvaluator:
             </div>
         </div>
 """
-        # 添加评测样例
+        # 添加评测样例 - 随机采样5个good case和5个bad case
         results_detail = metric.get("results", [])
         if results_detail:
-            html += """
-        <h4>评测样例 (前5条)</h4>
+            # 分离good cases和bad cases
+            good_cases = [r for r in results_detail if r.get("passed")]
+            bad_cases = [r for r in results_detail if not r.get("passed")]
+
+            # 随机采样，最多5个
+            sampled_good = random.sample(good_cases, min(5, len(good_cases))) if good_cases else []
+            sampled_bad = random.sample(bad_cases, min(5, len(bad_cases))) if bad_cases else []
+
+            # 合并并按原始顺序排列（通过index）
+            sampled_cases = sampled_good + sampled_bad
+            sampled_cases.sort(key=lambda x: x.get("index", 0))
+
+            if sampled_cases:
+                html += f"""
+        <h4>评测样例 (Good: {len(sampled_good)}/{len(good_cases)}, Bad: {len(sampled_bad)}/{len(bad_cases)})</h4>
         <table class="detail-table">
             <thead>
                 <tr>
@@ -712,12 +726,12 @@ class TaskEvaluator:
             </thead>
             <tbody>
 """
-            for r in results_detail[:5]:
-                status = "✓" if r.get("passed") else "✗"
-                score = r.get("score", 0)
-                output_preview = r.get("output", "")[:80] + "..." if len(r.get("output", "")) > 80 else r.get("output", "")
-                reason = r.get("reason", "")[:100] + "..." if len(r.get("reason", "")) > 100 else r.get("reason", "")
-                html += f"""
+                for r in sampled_cases:
+                    status = "✓" if r.get("passed") else "✗"
+                    score = r.get("score", 0)
+                    output_preview = r.get("output", "")[:80] + "..." if len(r.get("output", "")) > 80 else r.get("output", "")
+                    reason = r.get("reason", "")[:100] + "..." if len(r.get("reason", "")) > 100 else r.get("reason", "")
+                    html += f"""
                 <tr class="{'passed' if r.get('passed') else 'failed'}">
                     <td>{status}</td>
                     <td>{score:.0f}</td>
@@ -725,7 +739,7 @@ class TaskEvaluator:
                     <td class="reason">{reason}</td>
                 </tr>
 """
-            html += """
+                html += """
             </tbody>
         </table>
 """
@@ -776,6 +790,45 @@ class TaskEvaluator:
                 <tr>
                     <td>{reason}</td>
                     <td class="count">{count}</td>
+                </tr>
+"""
+            html += """
+            </tbody>
+        </table>
+"""
+        # 添加 bad cases 展示
+        results_detail = metric.get("results", [])
+        bad_cases = [r for r in results_detail if not r.get("passed")]
+
+        if bad_cases:
+            # 随机采样，最多5个
+            sampled_bad = random.sample(bad_cases, min(5, len(bad_cases)))
+            sampled_bad.sort(key=lambda x: x.get("index", 0))
+
+            html += f"""
+        <h4>Bad Cases 样例 (展示 {len(sampled_bad)}/{len(bad_cases)} 条)</h4>
+        <table class="detail-table">
+            <thead>
+                <tr>
+                    <th>索引</th>
+                    <th>文本</th>
+                    <th>Highlights</th>
+                    <th>失败原因</th>
+                </tr>
+            </thead>
+            <tbody>
+"""
+            for r in sampled_bad:
+                text = r.get("text", "")[:100] + "..." if len(r.get("text", "")) > 100 else r.get("text", "")
+                highlights = r.get("highlights", [])
+                highlights_str = str(highlights)[:80] + "..." if len(str(highlights)) > 80 else str(highlights)
+                failure_reasons = ", ".join(r.get("failure_reasons", []))
+                html += f"""
+                <tr class="failed">
+                    <td>#{r.get('index', 'N/A')}</td>
+                    <td class="preview">{text}</td>
+                    <td class="preview">{highlights_str}</td>
+                    <td class="reason">{failure_reasons}</td>
                 </tr>
 """
             html += """
