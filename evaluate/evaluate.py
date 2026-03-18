@@ -511,6 +511,60 @@ class TaskEvaluator:
             color: #666;
             font-size: 12px;
         }}
+        .stats-grid {{
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }}
+        .stat-item {{
+            background: #f8f9fa;
+            padding: 12px 15px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }}
+        .stat-label {{
+            color: #666;
+            font-size: 14px;
+        }}
+        .stat-value {{
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }}
+        .detail-table {{
+            margin-top: 15px;
+            font-size: 13px;
+        }}
+        .detail-table th {{
+            background: #e9ecef;
+            font-size: 12px;
+        }}
+        .detail-table td {{
+            padding: 10px;
+        }}
+        .detail-table .passed {{
+            background: #e8f5e9;
+        }}
+        .detail-table .failed {{
+            background: #ffebee;
+        }}
+        .detail-table .preview {{
+            max-width: 300px;
+            word-break: break-all;
+            color: #555;
+        }}
+        .detail-table .reason {{
+            max-width: 250px;
+            color: #666;
+        }}
+        h4 {{
+            margin: 20px 0 10px 0;
+            color: #555;
+            font-size: 14px;
+        }}
     </style>
 </head>
 <body>
@@ -530,14 +584,50 @@ class TaskEvaluator:
             config = metric.get("config", {})
             name = config.get("name", metric.get("metric_name", "Unknown"))
             desc = config.get("description", "")
-            distribution = metric.get("distribution", {})
-            distribution_pct = metric.get("distribution_pct", {})
-            labels = config.get("params", {}).get("range_labels", list(distribution.keys()))
 
             html_content += f"""
     <div class="metric-card">
         <div class="metric-title">{name}</div>
         <div class="metric-desc">{desc}</div>
+"""
+
+            # 判断结果类型并生成对应的HTML
+            if "distribution" in metric:
+                # 分布型结果（LengthDistribution）
+                html_content += self._generate_distribution_html(metric, config)
+            elif "avg_score" in metric:
+                # LLM Judge 类型结果
+                html_content += self._generate_llm_judge_html(metric)
+            elif "pass_rate" in metric and "pass_count" in metric:
+                # HighlightsContinuity 类型结果
+                html_content += self._generate_continuity_html(metric)
+            else:
+                # 其他类型，显示原始JSON
+                html_content += f"""
+        <div class="info">
+            <pre>{json.dumps(metric, ensure_ascii=False, indent=2)}</pre>
+        </div>
+"""
+
+            html_content += "    </div>\n"
+
+        html_content += """
+</body>
+</html>
+"""
+
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(html_content)
+
+    def _generate_distribution_html(self, metric: Dict[str, Any], config: Dict[str, Any]) -> str:
+        """生成分布型结果的HTML"""
+        distribution = metric.get("distribution", {})
+        distribution_pct = metric.get("distribution_pct", {})
+        labels = config.get("params", {}).get("range_labels", list(distribution.keys()))
+        total = metric.get("total_count", 0)
+
+        html = f"""
+        <p><strong>总计:</strong> {total} 条</p>
         <table>
             <thead>
                 <tr>
@@ -549,13 +639,11 @@ class TaskEvaluator:
             </thead>
             <tbody>
 """
-
-            for label in labels:
-                count = distribution.get(label, 0)
-                pct = distribution_pct.get(label, 0)
-                bar_width = min(pct, 100)
-
-                html_content += f"""
+        for label in labels:
+            count = distribution.get(label, 0)
+            pct = distribution_pct.get(label, 0)
+            bar_width = min(pct, 100)
+            html += f"""
                 <tr>
                     <td>{label}</td>
                     <td class="count">{count}</td>
@@ -567,20 +655,134 @@ class TaskEvaluator:
                     </td>
                 </tr>
 """
-
-            html_content += """
+        html += """
             </tbody>
         </table>
-    </div>
 """
+        return html
 
-        html_content += """
-</body>
-</html>
+    def _generate_llm_judge_html(self, metric: Dict[str, Any]) -> str:
+        """生成LLM Judge类型结果的HTML"""
+        total = metric.get("total_count", 0)
+        avg_score = metric.get("avg_score", 0)
+        pass_rate = metric.get("pass_rate", 0)
+        threshold = metric.get("threshold", 0)
+        min_score = metric.get("min_score", 0)
+        max_score = metric.get("max_score", 0)
+        passed = metric.get("passed_count", 0)
+        failed = metric.get("failed_count", 0)
+
+        html = f"""
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stat-label">评测样本:</span>
+                <span class="stat-value">{total} 条</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">平均分:</span>
+                <span class="stat-value">{avg_score:.2f} (范围: {min_score}-{max_score})</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">及格线:</span>
+                <span class="stat-value">{threshold}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">通过率:</span>
+                <span class="stat-value" style="color: {'#4CAF50' if pass_rate >= 80 else '#FF9800' if pass_rate >= 60 else '#f44336'}">{pass_rate:.1f}% ({passed}/{total})</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">未通过:</span>
+                <span class="stat-value" style="color: #f44336">{failed} 条</span>
+            </div>
+        </div>
 """
+        # 添加评测样例
+        results_detail = metric.get("results", [])
+        if results_detail:
+            html += """
+        <h4>评测样例 (前5条)</h4>
+        <table class="detail-table">
+            <thead>
+                <tr>
+                    <th>状态</th>
+                    <th>分数</th>
+                    <th>输出预览</th>
+                    <th>理由</th>
+                </tr>
+            </thead>
+            <tbody>
+"""
+            for r in results_detail[:5]:
+                status = "✓" if r.get("passed") else "✗"
+                score = r.get("score", 0)
+                output_preview = r.get("output", "")[:80] + "..." if len(r.get("output", "")) > 80 else r.get("output", "")
+                reason = r.get("reason", "")[:100] + "..." if len(r.get("reason", "")) > 100 else r.get("reason", "")
+                html += f"""
+                <tr class="{'passed' if r.get('passed') else 'failed'}">
+                    <td>{status}</td>
+                    <td>{score:.0f}</td>
+                    <td class="preview">{output_preview}</td>
+                    <td class="reason">{reason}</td>
+                </tr>
+"""
+            html += """
+            </tbody>
+        </table>
+"""
+        return html
 
-        with open(output_path, "w", encoding="utf-8") as f:
-            f.write(html_content)
+    def _generate_continuity_html(self, metric: Dict[str, Any]) -> str:
+        """生成HighlightsContinuity类型结果的HTML"""
+        total = metric.get("total_count", 0)
+        pass_count = metric.get("pass_count", 0)
+        fail_count = metric.get("fail_count", 0)
+        pass_rate = metric.get("pass_rate", 0)
+        failure_breakdown = metric.get("failure_breakdown", {})
+
+        html = f"""
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stat-label">评测样本:</span>
+                <span class="stat-value">{total} 条</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">通过:</span>
+                <span class="stat-value" style="color: #4CAF50">{pass_count} 条</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">失败:</span>
+                <span class="stat-value" style="color: #f44336">{fail_count} 条</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">通过率:</span>
+                <span class="stat-value" style="color: {'#4CAF50' if pass_rate >= 80 else '#FF9800' if pass_rate >= 60 else '#f44336'}">{pass_rate:.2f}%</span>
+            </div>
+        </div>
+"""
+        if failure_breakdown:
+            html += """
+        <h4>失败原因分布</h4>
+        <table>
+            <thead>
+                <tr>
+                    <th>原因</th>
+                    <th>数量</th>
+                </tr>
+            </thead>
+            <tbody>
+"""
+            for reason, count in failure_breakdown.items():
+                html += f"""
+                <tr>
+                    <td>{reason}</td>
+                    <td class="count">{count}</td>
+                </tr>
+"""
+            html += """
+            </tbody>
+        </table>
+"""
+        return html
 
 
 def main():
@@ -592,6 +794,12 @@ def main():
         required=True,
         help="任务名称（对应 evaluate/tasks/ 下的目录名）",
     )
+    parser.add_argument(
+        "--from-json",
+        type=str,
+        dest="json_file",
+        help="从已有的 JSON 结果文件生成 HTML 报告（不再重新运行评测）",
+    )
 
     args = parser.parse_args()
 
@@ -600,6 +808,28 @@ def main():
 
     # 加载配置（从 task_dir/config.yaml）
     evaluator.load_config()
+
+    # 如果从 JSON 文件生成报告模式
+    if args.json_file:
+        json_path = Path(args.json_file)
+        if not json_path.exists():
+            print(f"❌ JSON 文件不存在: {json_path}")
+            return
+
+        # 读取 JSON 结果
+        with open(json_path, "r", encoding="utf-8") as f:
+            results = json.load(f)
+
+        # 确定输出目录
+        output_config = evaluator.config.get("output", {})
+        output_dir = evaluator.task_dir / output_config.get("dir", "results")
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        # 生成 HTML 报告
+        html_path = output_dir / f"{json_path.stem}.html"
+        evaluator._generate_html_report(results, html_path)
+        print(f"✅ HTML 报告已生成: {html_path}")
+        return results
 
     # 加载适配器
     evaluator.load_adapter()
