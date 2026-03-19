@@ -55,7 +55,7 @@ def call_gpt(messages):
     try:
         rsp = requests.post(url, json=req_data, headers=headers)
         rsp_data = rsp.json()
-        return rsp_data["data"]["choices"][0]["message"]["content"]
+        return rsp_data["choices"][0]["message"]["content"]
     except Exception as e:
         print(f"GPT-5 调用失败: {e}，返回结果：{rsp_data}")
         return None
