@@ -25,3 +25,42 @@ def call_llm_platform_deepseek(messages, max_token=2048, model="DeepSeek-V3"):
     except Exception as e:
         print(f"LLM 调用失败: {e}")
         return None
+
+
+def get_chat_template(base_model_path):
+    """从模型路径获取 chat template"""
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(base_model_path, trust_remote_code=True)
+    chat_template = tokenizer.chat_template
+
+    return chat_template
+
+
+def call_gpt(messages):
+    url = "http://aigw-ai-content-chatgpt.api.vip.com/v1/chat/completions"
+    token = "af840b68-94a8-49d8-9008-86a2930f658a"
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {token}",
+    }
+    req_data = {
+        "model": "gpt-5.1",
+        "temperature": 1,
+        "max_completion_tokens": 4096,
+        "messages": messages,
+    }
+
+    rsp_data = None
+    try:
+        rsp = requests.post(url, json=req_data, headers=headers)
+        rsp_data = rsp.json()
+        return rsp_data["data"]["choices"][0]["message"]["content"]
+    except Exception as e:
+        print(f"GPT-5 调用失败: {e}，返回结果：{rsp_data}")
+        return None
+
+
+if __name__ == "__main__":
+    # get_chat_template(base_model_path="/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1")
+    call_gpt(messages=[{"role": "user", "content": "请用中文介绍一下你自己。"}])
