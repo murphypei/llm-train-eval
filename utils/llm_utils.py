@@ -62,5 +62,5 @@ def call_gpt(messages):
 
 
 if __name__ == "__main__":
-    # get_chat_template(base_model_path="/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1")
-    call_gpt(messages=[{"role": "user", "content": "请用中文介绍一下你自己。"}])
+    # print(get_chat_template(base_model_path="/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1"))
+    print(call_gpt(messages=[{"role": "user", "content": "请用中文介绍一下你自己。"}]))
