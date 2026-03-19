@@ -1,5 +1,6 @@
 # 刷数据专用
 import json
+import os
 
 import requests
 
@@ -28,18 +29,48 @@ def call_llm_platform_deepseek(messages, max_token=2048, model="DeepSeek-V3"):
 
 
 def get_chat_template(base_model_path):
-    """从模型路径获取 chat template"""
+    """
+    从模型路径获取 chat template 并渲染为字符串
+
+    Args:
+        base_model_path: 模型路径
+
+    Returns:
+        渲染后的字符串示例
+
+    Example:
+        # messages = [
+        #     {"role": "system", "content": "你是一个 helpful 助手"},
+        #     {"role": "user", "content": "你好"},
+        # ]
+        # Output:
+        # <|im_start|>system
+        # 你是一个 helpful 助手<|im_end|>
+        # <|im_start|>user
+        # 你好<|im_end|>
+        # <|im_start|>assistant
+    """
+    from jinja2 import Template
     from transformers import AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(base_model_path, trust_remote_code=True)
     chat_template = tokenizer.chat_template
 
-    return chat_template
+    # 示例消息
+    messages = [
+        {"role": "system", "content": "你是一个 helpful 助手"},
+        {"role": "user", "content": "你好"},
+    ]
+
+    template = Template(chat_template)
+    return template.render(messages=messages, add_generation_prompt=True, tools=None)
 
 
 def call_gpt(messages):
     url = "http://aigw-ai-content-chatgpt.api.vip.com/v1/chat/completions"
-    token = "af840b68-94a8-49d8-9008-86a2930f658a"
+    token = os.getenv("OPENAI_API_KEY")
+    if not token:
+        raise ValueError("OPENAI_API_KEY environment variable not set")
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {token}",
