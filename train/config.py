@@ -5,9 +5,43 @@
 import logging
 import os
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional
 
 import yaml
+
+
+@dataclass
+class LoraConfig:
+    """LoRA/QLoRA 配置"""
+
+    # 是否启用 LoRA
+    enabled: bool = field(default=False)
+
+    # LoRA 秩（越大效果越好但显存占用越多）
+    r: int = field(default=64, metadata={"help": "LoRA 秩，推荐 64-256"})
+
+    # LoRA alpha（缩放因子）
+    alpha: int = field(default=128, metadata={"help": "LoRA alpha，推荐 r 的 2 倍"})
+
+    # Dropout 率
+    dropout: float = field(default=0.05)
+
+    # 是否使用 QLoRA (4-bit 量化)
+    use_qlora: bool = field(default=False, metadata={"help": "启用 QLoRA 4-bit 量化"})
+
+    # 量化配置 (仅 QLoRA 有效)
+    quantization_bits: int = field(default=4, metadata={"help": "量化位数: 4 或 8"})
+    double_quant: bool = field(default=True, metadata={"help": "嵌套量化，节省显存"})
+    quant_type: str = field(default="nf4", metadata={"help": "量化类型: nf4 或 fp4"})
+
+    # 目标模块（自动检测，通常不需要修改）
+    target_modules: list = field(
+        default_factory=lambda: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+    )
+
+    # 是否可训练 Embedding 和 LM Head
+    trainable_embeddings: bool = field(default=False)
+    trainable_lm_head: bool = field(default=False)
 
 
 @dataclass
@@ -114,6 +148,7 @@ class TrainConfig:
     training: TrainingConfig = field(default_factory=TrainingConfig)
     deepspeed: DeepSpeedConfig = field(default_factory=DeepSpeedConfig)
     logging: LoggingConfig = field(default_factory=LoggingConfig)
+    lora: LoraConfig = field(default_factory=LoraConfig)  # LoRA/QLoRA 配置
 
     # 内部使用：配置文件所在目录
     _config_dir: str = field(default="", repr=False)
@@ -196,35 +231,25 @@ class TrainConfig:
 
     def apply_env_overrides(self):
         """应用环境变量覆盖（在resolve_paths之后调用）"""
-        # 核心路径配置
-        env_mappings = {
-            "model.name_or_path": "BASE_MODEL_PATH",
-            "data.train_path": "TRAIN_DATASET_PATH",
-            "data.cache_dir": "DATA_CACHE_DIR",
-            "data.output_dir": "DATA_OUTPUT_DIR",
+        core_mappings = {
+            "BASE_MODEL_PATH": (self.model, "name_or_path"),
+            "TRAIN_DATASET_PATH": (self.data, "train_path"),
+            "DATA_CACHE_DIR": (self.data, "cache_dir"),
+            "DATA_OUTPUT_DIR": (self.data, "output_dir"),
         }
-
-        for config_path, env_var in env_mappings.items():
+        for env_var, (obj, attr) in core_mappings.items():
             if env_var in os.environ:
                 value = os.environ[env_var]
-                parts = config_path.split(".")
-                obj = self
-                for part in parts[:-1]:
-                    obj = getattr(obj, part)
-                setattr(obj, parts[-1], value)
-                logging.info(f"应用环境变量覆盖: {config_path} = {value}")
+                setattr(obj, attr, value)
+                logging.info(f"应用环境变量覆盖: {attr} = {value}")
 
-        # WandB 配置
-        wandb_env_mappings = {
-            "project": "WANDB_PROJECT_NAME",
-            "run_name": "WANDB_RUN_NAME",
-        }
+        if "WANDB_PROJECT_NAME" in os.environ:
+            self.logging.wandb.project = os.environ["WANDB_PROJECT_NAME"]
+            logging.info(f"应用WandB环境变量: project = {self.logging.wandb.project}")
 
-        for config_key, env_var in wandb_env_mappings.items():
-            if env_var in os.environ:
-                value = os.environ[env_var]
-                setattr(self.logging.wandb, config_key, value)
-                logging.info(f"应用WandB环境变量: wandb.{config_key} = {value}")
+        if "WANDB_RUN_NAME" in os.environ:
+            self.logging.wandb.run_name = os.environ["WANDB_RUN_NAME"]
+            logging.info(f"应用WandB环境变量: run_name = {self.logging.wandb.run_name}")
 
     def get_logs_dir(self) -> str:
         """获取日志目录路径"""

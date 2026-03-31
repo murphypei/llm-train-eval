@@ -137,18 +137,18 @@ class DataProcessor:
         self.tokenizer = tokenizer
         self.template = TEMPLATES.get(model_config.sft_type, Qwen3Template)()
 
-    def _get_cache_dir(self) -> str:
+    def _get_cache_dir(self, data_path: str) -> str:
         """基于配置hash生成缓存目录"""
         desc = f"""Supervised Dataset
 
-Data file: {self.config.train_path}
+Data file: {data_path}
 SFT type: {self.model_config.sft_type}
 Max length: {self.model_config.max_length}
 Concat to max length: {self.config.concat_to_max_length}
 Share KV cache: {self.config.share_kv_cache}
 """
         desc_hash = hashlib.md5(desc.encode("utf-8")).hexdigest()
-        data_name = os.path.basename(self.config.train_path).split(".")[0]
+        data_name = os.path.basename(data_path).split(".")[0]
         cache_dir = os.path.join(self.config.cache_dir, data_name, desc_hash)
         return cache_dir
 
@@ -206,15 +206,10 @@ Share KV cache: {self.config.share_kv_cache}
         original_len = len(dataset)
 
         def is_valid(example):
-            # 检查input_ids非空
             if len(example["input_ids"]) == 0:
                 return False
-            # 检查labels不全为IGNORE_INDEX（必须有实际训练目标）
             labels = example["labels"]
             if all(l == IGNORE_INDEX for l in labels):
-                return False
-            # 检查至少有一个非IGNORE_INDEX的label
-            if len([l for l in labels if l != IGNORE_INDEX]) == 0:
                 return False
             return True
 
@@ -229,14 +224,13 @@ Share KV cache: {self.config.share_kv_cache}
         max_length = self.model_config.max_length
         original_len = len(dataset)
         dataset = dataset.filter(lambda x: len(x["input_ids"]) <= max_length)
-        filtered_len = len(dataset)
-        if original_len != filtered_len:
-            logging.info(f"过滤了{original_len - filtered_len}条超过{max_length}的序列")
+        if original_len != len(dataset):
+            logging.info(f"过滤了{original_len - len(dataset)}条超过{max_length}的序列")
         return dataset
 
     def load_dataset(self, data_path: str) -> Dataset:
         """加载并处理数据集"""
-        cache_dir = self._get_cache_dir()
+        cache_dir = self._get_cache_dir(data_path)
         cache_info_path = os.path.join(cache_dir, "dataset_info.json")
 
         # 检查缓存是否存在且有效

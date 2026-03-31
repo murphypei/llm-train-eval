@@ -1,5 +1,5 @@
 """
-模型加载模块 - 支持Deepseek和Qwen3
+模型加载模块 - 支持Deepseek、Qwen3 和 QLoRA
 """
 
 import json
@@ -8,15 +8,100 @@ import os
 from typing import Any, Dict
 
 import torch
-from config import DeepSpeedConfig, ModelConfig, TrainingConfig
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from config import DeepSpeedConfig, LoraConfig, ModelConfig, TrainingConfig
+from peft import LoraConfig as PEFT_LoraConfig
+from peft import get_peft_model, prepare_model_for_kbit_training
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+
+
+def apply_lora(model: torch.nn.Module, lora_config: LoraConfig) -> torch.nn.Module:
+    """应用 LoRA/QLoRA 到模型
+
+    Args:
+        model: 原始模型或量化后的模型
+        lora_config: LoRA 配置
+
+    Returns:
+        应用了 LoRA 的模型
+    """
+    if not lora_config.enabled:
+        return model
+
+    logging.info(f"应用 LoRA 配置: r={lora_config.r}, alpha={lora_config.alpha}, "
+                 f"dropout={lora_config.dropout}, use_qlora={lora_config.use_qlora}")
+
+    # 如果是 QLoRA (4-bit/8-bit 量化模型)，需要先准备
+    if lora_config.use_qlora:
+        logging.info("准备量化模型用于训练...")
+        # 检查模型是否已启用梯度检查点
+        has_gc = hasattr(model, "gradient_checkpointing_enabled")
+        gc_enabled = model.gradient_checkpointing_enabled if has_gc else False
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=gc_enabled)
+
+    # 创建 PEFT LoRA 配置
+    peft_lora_config = PEFT_LoraConfig(
+        r=lora_config.r,
+        lora_alpha=lora_config.alpha,
+        target_modules=lora_config.target_modules,
+        lora_dropout=lora_config.dropout,
+        bias="none",
+        task_type="CAUSAL_LM",
+        # 嵌入层和 LM head 可训练性
+        modules_to_save=(
+            ["embed_tokens"] if lora_config.trainable_embeddings else []
+        ) + (
+            ["lm_head"] if lora_config.trainable_lm_head else []
+        ),
+    )
+
+    # 应用 LoRA
+    model = get_peft_model(model, peft_lora_config)
+
+    # 打印可训练参数信息
+    model.print_trainable_parameters()
+
+    return model
+
+
+def get_quantization_config(lora_config: LoraConfig) -> BitsAndBytesConfig | None:
+    """根据 LoRA 配置生成量化配置
+
+    Args:
+        lora_config: LoRA 配置
+
+    Returns:
+        BitsAndBytesConfig 或 None (如果不使用 QLoRA)
+    """
+    if not lora_config.enabled or not lora_config.use_qlora:
+        return None
+
+    if lora_config.quantization_bits == 4:
+        bnb_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_use_double_quant=lora_config.double_quant,
+            bnb_4bit_quant_type=lora_config.quant_type,  # nf4 or fp4
+        )
+        logging.info(f"使用 4-bit 量化: quant_type={lora_config.quant_type}, "
+                     f"double_quant={lora_config.double_quant}")
+    elif lora_config.quantization_bits == 8:
+        bnb_config = BitsAndBytesConfig(
+            load_in_8bit=True,
+            bnb_8bit_compute_dtype=torch.bfloat16,
+        )
+        logging.info("使用 8-bit 量化")
+    else:
+        raise ValueError(f"不支持的量化位数: {lora_config.quantization_bits}，仅支持 4 或 8")
+
+    return bnb_config
 
 
 class ModelHandler:
     """模型处理器基类"""
 
-    def __init__(self, config: ModelConfig):
-        self.config = config
+    def __init__(self, model_config: ModelConfig, lora_config: LoraConfig | None = None):
+        self.config = model_config
+        self.lora_config = lora_config or LoraConfig()
 
     def load_tokenizer(self, model_path: str):
         raise NotImplementedError
@@ -25,82 +110,51 @@ class ModelHandler:
         raise NotImplementedError
 
 
-class DeepseekHandler(ModelHandler):
-    """DeepSeek模型处理器，支持MoE"""
+class GenericHandler(ModelHandler):
+    """通用模型处理器 - 支持 DeepSeek、Qwen3 等 AutoModelForCausalLM 模型"""
 
     def load_tokenizer(self, model_path: str):
         try:
-            tokenizer = AutoTokenizer.from_pretrained(
+            return AutoTokenizer.from_pretrained(
                 model_path,
                 trust_remote_code=True,
                 use_fast=True,
             )
         except Exception as e:
             logging.warning(f"FastTokenizer loading failed: {e}, falling back to slow tokenizer")
-            tokenizer = AutoTokenizer.from_pretrained(
+            return AutoTokenizer.from_pretrained(
                 model_path,
                 trust_remote_code=True,
                 use_fast=False,
             )
-        return tokenizer
 
     def load_model(self, model_path: str, training_config: TrainingConfig):
-        dtype = torch.bfloat16 if training_config.bf16 else (torch.float16 if training_config.fp16 else torch.float32)
+        bnb_config = get_quantization_config(self.lora_config)
 
-        # Build loading kwargs for transformers 5.x
-        load_kwargs = {
-            "torch_dtype": dtype,
-            "trust_remote_code": True,
-        }
+        if bnb_config is not None:
+            load_kwargs = {
+                "quantization_config": bnb_config,
+                "trust_remote_code": True,
+                "device_map": "auto",
+            }
+            logging.info("使用 QLoRA 量化加载模型")
+        else:
+            dtype = (
+                torch.bfloat16 if training_config.bf16
+                else torch.float16 if training_config.fp16
+                else torch.float32
+            )
+            load_kwargs = {
+                "torch_dtype": dtype,
+                "trust_remote_code": True,
+            }
 
-        # Enable Flash Attention 2 if requested (transformers 5.x API)
         if self.config.use_flash_attention:
             load_kwargs["attn_implementation"] = "flash_attention_2"
 
         model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
+        model = apply_lora(model, self.lora_config)
 
-        # Apply gradient checkpointing after loading if requested
-        if self.config.gradient_checkpointing:
-            model.gradient_checkpointing_enable()
-
-        return model
-
-
-class Qwen3Handler(ModelHandler):
-    """Qwen3模型处理器，支持Flash Attention 2"""
-
-    def load_tokenizer(self, model_path: str):
-        try:
-            tokenizer = AutoTokenizer.from_pretrained(
-                model_path,
-                trust_remote_code=True,
-                use_fast=True,
-            )
-        except Exception as e:
-            logging.warning(f"FastTokenizer loading failed: {e}, falling back to slow tokenizer")
-            tokenizer = AutoTokenizer.from_pretrained(
-                model_path,
-                trust_remote_code=True,
-                use_fast=False,
-            )
-        return tokenizer
-
-    def load_model(self, model_path: str, training_config: TrainingConfig):
-        dtype = torch.bfloat16 if training_config.bf16 else (torch.float16 if training_config.fp16 else torch.float32)
-
-        # Build loading kwargs for transformers 5.x
-        load_kwargs = {
-            "torch_dtype": dtype,
-            "trust_remote_code": True,
-        }
-
-        # Enable Flash Attention 2 if requested (transformers 5.x API)
-        if self.config.use_flash_attention:
-            load_kwargs["attn_implementation"] = "flash_attention_2"
-
-        model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
-
-        # Apply gradient checkpointing after loading if requested
         if self.config.gradient_checkpointing:
             model.gradient_checkpointing_enable()
 
@@ -108,11 +162,11 @@ class Qwen3Handler(ModelHandler):
 
 
 class AutoModelHandler:
-    """基于模型类型自动选择处理器 - 仅支持deepseek和qwen3"""
+    """基于模型类型自动选择处理器"""
 
     HANDLERS = {
-        "deepseek": DeepseekHandler,
-        "qwen3": Qwen3Handler,
+        "deepseek": GenericHandler,
+        "qwen3": GenericHandler,
     }
 
     @classmethod
@@ -142,17 +196,19 @@ class AutoModelHandler:
         return "qwen3"
 
     @classmethod
-    def get_handler(cls, model_path: str, config: ModelConfig) -> ModelHandler:
+    def get_handler(
+        cls, model_path: str, config: ModelConfig, lora_config: LoraConfig | None = None
+    ) -> ModelHandler:
         """获取模型的合适处理器"""
         model_type = cls.detect_model_type(model_path)
         handler_class = cls.HANDLERS.get(model_type)
 
         if handler_class is None:
-            logging.warning(f"未找到'{model_type}'的处理器，使用Qwen3处理器")
-            handler_class = Qwen3Handler
+            logging.warning(f"未找到'{model_type}'的处理器，使用通用处理器")
+            handler_class = GenericHandler
 
         logging.info(f"get model handler: {handler_class.__name__}")
-        return handler_class(config)
+        return handler_class(config, lora_config)
 
 
 def load_deepspeed_config(config_path: str) -> Dict[str, Any]:

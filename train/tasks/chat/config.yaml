@@ -92,7 +92,44 @@ deepspeed:
   # 单卡测试时关闭 DeepSpeed
   enabled: true
   # 选择ZeRO阶段 (1, 2 或 3)
+  # 注意: 使用 QLoRA 时建议关闭 DeepSpeed 或改用 ZeRO-2
   stage: 3
+
+# --- LoRA/QLoRA 配置 ---
+lora:
+  # 是否启用 LoRA
+  enabled: false
+
+  # LoRA 秩（越大效果越好但显存占用越多，推荐 64-256）
+  r: 64
+
+  # LoRA alpha（缩放因子，推荐 r 的 2 倍）
+  alpha: 128
+
+  # Dropout 率
+  dropout: 0.05
+
+  # 是否使用 QLoRA (4-bit 量化，可大幅减少显存占用)
+  use_qlora: false
+
+  # 量化配置 (仅 QLoRA 有效)
+  quantization_bits: 4  # 4 或 8
+  double_quant: true    # 嵌套量化，进一步节省显存
+  quant_type: "nf4"     # nf4 或 fp4
+
+  # 目标模块（通常不需要修改）
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+
+  # 是否训练 Embedding 和 LM Head（通常不需要）
+  trainable_embeddings: false
+  trainable_lm_head: false
 
 # --- 日志配置 ---
 logging:

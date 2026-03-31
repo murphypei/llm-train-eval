@@ -6,3 +6,7 @@ deepspeed==0.18.7
 tensorboardX==2.6.4
 wandb
 pillow
+
+# QLoRA/LoRA 支持 (与 torch 2.6.0 + transformers 5.3.0 兼容)
+peft==0.14.0
+bitsandbytes==0.45.0

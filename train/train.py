@@ -15,7 +15,6 @@ import json
 import logging
 import os
 import pathlib
-import subprocess
 import sys
 import time
 from datetime import datetime
@@ -33,45 +32,16 @@ from transformers.trainer_callback import TrainerCallback, TrainerControl, Train
 
 
 class SpeedMonitorCallback(TrainerCallback):
-    """监控和记录训练速度指标"""
-
-    def __init__(self):
-        self.step_start_time = None
-        self.total_tokens = 0
+    """监控训练步耗时"""
 
     def on_step_begin(self, args, state: TrainerState, control: TrainerControl, **kwargs):
-        self.step_start_time = time.time()
+        self._step_start = time.time()
         return control
 
     def on_step_end(self, args, state: TrainerState, control: TrainerControl, **kwargs):
-        if self.step_start_time is not None:
-            step_time = time.time() - self.step_start_time
-            # 计算每秒token数
-            batch_size = args.per_device_train_batch_size * args.gradient_accumulation_steps
-            # 这是粗略估计；实际token数需要访问批次
-            tokens_per_sec = batch_size / step_time if step_time > 0 else 0
-
-            if state.global_step % args.logging_steps == 0:
-                logging.info(f"速度: {tokens_per_sec:.2f} 样本/秒, 步耗时: {step_time:.3f}秒")
-
-        return control
-
-
-class CheckpointRecoveryCallback(TrainerCallback):
-    """处理检查点恢复"""
-
-    def on_train_begin(self, args, state: TrainerState, control: TrainerControl, **kwargs):
-        # 检查现有检查点
-        checkpoint_dirs = list(pathlib.Path(args.output_dir).glob("checkpoint-*"))
-        if checkpoint_dirs and not state.is_world_process_zero:
-            # 只在主进程记录
-            return control
-
-        if checkpoint_dirs:
-            latest_checkpoint = max(checkpoint_dirs, key=lambda p: int(p.name.split("-")[-1]))
-            logging.info(f"发现检查点: {latest_checkpoint}")
-            # Trainer会自动从检查点恢复（如果指定）
-
+        if hasattr(self, "_step_start") and state.global_step % args.logging_steps == 0:
+            step_time = time.time() - self._step_start
+            logging.info(f"步耗时: {step_time:.3f}s")
         return control
 
 
@@ -93,111 +63,64 @@ class LLMTrainer:
         self._setup_logging()
 
     def _setup_logging(self):
-        """设置日志配置 - 确保所有日志输出到终端和文件"""
+        """设置日志配置"""
         log_level = getattr(logging, self.config.logging.log_level.upper(), logging.INFO)
-
-        # 创建格式化器
         formatter = logging.Formatter(
             "%(asctime)s - %(name)s - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
         )
 
-        # 设置根日志器
-        root_logger = logging.getLogger()
-        root_logger.setLevel(log_level)
+        root = logging.getLogger()
+        root.setLevel(log_level)
+        root.handlers = []
 
-        # 清除现有处理器，避免重复
-        root_logger.handlers = []
+        console = logging.StreamHandler(sys.stdout)
+        console.setFormatter(formatter)
+        root.addHandler(console)
 
-        # 控制台处理器
-        console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setLevel(log_level)
-        console_handler.setFormatter(formatter)
-        root_logger.addHandler(console_handler)
-
-        # 文件处理器 - 使用 logs 子目录
         logs_dir = self.config.get_logs_dir()
         os.makedirs(logs_dir, exist_ok=True)
         log_file = os.path.join(logs_dir, f"train_{datetime.now():%m%d%H%M}.log")
         file_handler = logging.FileHandler(log_file)
-        file_handler.setLevel(log_level)
         file_handler.setFormatter(formatter)
-        root_logger.addHandler(file_handler)
+        root.addHandler(file_handler)
 
-        # 配置第三方库的日志级别，确保它们也能输出
-        third_party_loggers = [
-            "transformers",
-            "torch",
-            "deepspeed",
-            "accelerate",
-            "datasets",
-        ]
-        for logger_name in third_party_loggers:
-            tp_logger = logging.getLogger(logger_name)
-            tp_logger.setLevel(log_level)
-            # 如果第三方库没有处理器，添加我们的处理器
-            if not tp_logger.handlers:
-                tp_logger.addHandler(console_handler)
-                tp_logger.addHandler(file_handler)
+        for name in ("transformers", "torch", "deepspeed", "accelerate", "datasets"):
+            logging.getLogger(name).setLevel(log_level)
 
         logging.info(f"日志设置完成。日志文件: {log_file}")
 
     def _apply_env_overrides(self):
         """应用环境变量覆盖"""
         self.config.apply_env_overrides()
-
-        # 平台特定设置
-        if self.config.platform == "ai_platform":
-            logging.info("在AI平台上运行")
-            # 安装平台特定包（如需要）
-            self._install_platform_packages()
-        else:
-            logging.info("在本地环境运行")
-
-    def _install_platform_packages(self):
-        """安装AI平台需要的包"""
-        packages = [
-            "transformers_stream_generator",
-        ]
-        for pkg in packages:
-            try:
-                __import__(pkg)
-            except ImportError:
-                logging.info(f"正在安装 {pkg}...")
-                subprocess.check_call([sys.executable, "-m", "pip", "install", pkg, "-q"])
+        logging.info(f"运行平台: {self.config.platform}")
 
     def _setup_wandb(self):
         """设置Weights & Biases（如启用）"""
-        # 设置 WandB 目录
         wandb_dir = self.config.get_wandb_dir()
         os.makedirs(wandb_dir, exist_ok=True)
         os.environ["WANDB_DIR"] = wandb_dir
 
         wb = self.config.logging.wandb
-
-        # 当 report_to 包含 wandb 时启用
-        use_wandb = self.config.logging.report_to in ["wandb", "all"]
+        use_wandb = self.config.logging.report_to in ("wandb", "all")
+        os.environ["WANDB_DISABLED"] = "false" if use_wandb else "true"
 
         if use_wandb:
-            os.environ["WANDB_DISABLED"] = "false"
-            if wb.project:
-                os.environ["WANDB_PROJECT"] = wb.project
-            if wb.entity:
-                os.environ["WANDB_ENTITY"] = wb.entity
-            if wb.run_name:
-                os.environ["WANDB_RUN_NAME"] = wb.run_name
-            if wb.base_url:
-                os.environ["WANDB_BASE_URL"] = wb.base_url
-            if wb.api_key:
-                os.environ["WANDB_API_KEY"] = wb.api_key
-        else:
-            os.environ["WANDB_DISABLED"] = "true"
+            for key in ("project", "entity", "run_name", "base_url", "api_key"):
+                value = getattr(wb, key)
+                if value:
+                    env_key = f"WANDB_{key.upper()}"
+                    os.environ[env_key] = value
 
     def _load_model_and_tokenizer(self):
         """加载模型和分词器"""
         logging.info(f"从{self.config.model.name_or_path}加载模型")
 
-        # 获取合适的处理器
-        handler = AutoModelHandler.get_handler(self.config.model.name_or_path, self.config.model)
+        # 获取合适的处理器，传递 LoRA 配置
+        handler = AutoModelHandler.get_handler(
+            self.config.model.name_or_path,
+            self.config.model,
+            self.config.lora
+        )
 
         # 加载分词器
         self.tokenizer = handler.load_tokenizer(self.config.model.name_or_path)
@@ -209,12 +132,8 @@ class LLMTrainer:
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
-        # 加载模型
+        # 加载模型（handler 内部已处理梯度检查点）
         self.model = handler.load_model(self.config.model.name_or_path, self.config.training)
-
-        # 如请求启用梯度检查点
-        if self.config.model.gradient_checkpointing:
-            self.model.gradient_checkpointing_enable()
 
         logging.info(f"模型已加载: {self.model.__class__.__name__}")
         logging.info(f"模型参数量: {sum(p.numel() for p in self.model.parameters()) / 1e6:.2f}M")
@@ -230,60 +149,54 @@ class LLMTrainer:
         """创建HuggingFace TrainingArguments"""
         output_dir = self.config.data.output_dir
 
-        # 确定report_to
-        report_to = []
-        if self.config.logging.report_to == "tensorboard":
-            report_to = ["tensorboard"]
-        elif self.config.logging.report_to == "wandb":
-            report_to = ["wandb"]
-        elif self.config.logging.report_to == "all":
-            report_to = ["tensorboard", "wandb"]
-        elif self.config.logging.report_to == "none":
-            report_to = []
+        report_to_map = {
+            "tensorboard": ["tensorboard"],
+            "wandb": ["wandb"],
+            "all": ["tensorboard", "wandb"],
+            "none": [],
+        }
+        report_to = report_to_map.get(self.config.logging.report_to, [])
 
-        # TensorBoard目录使用固定子目录
         logging_dir = self.config.get_tensorboard_dir()
         os.makedirs(logging_dir, exist_ok=True)
 
-        # 处理DeepSpeed
         deepspeed_config = None
         if self.config.deepspeed.enabled:
             ds_dict = generate_deepspeed_config(self.config.deepspeed, self.config.training)
-            # 保存到临时文件
             ds_path = os.path.join(output_dir, "deepspeed_config.json")
             with open(ds_path, "w") as f:
                 json.dump(ds_dict, f, indent=2)
             deepspeed_config = ds_path
 
-        # 计算 warmup_steps（避免 warmup_ratio 弃用警告）
-        total_steps = self.config.training.max_steps
-        if total_steps <= 0:
-            # 估算步数：数据集大小 / batch_size / gradient_accumulation * epochs
-            # 这里先用 ratio 计算，稍后在训练开始后调整
-            warmup_steps = 0
-        else:
-            warmup_steps = int(total_steps * self.config.training.warmup_ratio)
+        training = self.config.training
+        max_steps = training.max_steps if training.max_steps > 0 else -1
 
-        args = HFTrainingArguments(
+        # warmup_ratio 在 epoch 模式下由 Trainer 自动按总步数计算
+        warmup_kwargs = {}
+        if max_steps > 0:
+            warmup_kwargs["warmup_steps"] = int(max_steps * training.warmup_ratio)
+        else:
+            warmup_kwargs["warmup_ratio"] = training.warmup_ratio
+
+        return HFTrainingArguments(
             output_dir=output_dir,
-            num_train_epochs=self.config.training.num_epochs,
-            per_device_train_batch_size=self.config.training.per_device_batch_size,
-            per_device_eval_batch_size=self.config.training.per_device_batch_size,
-            gradient_accumulation_steps=self.config.training.gradient_accumulation_steps,
-            learning_rate=self.config.training.learning_rate,
-            weight_decay=self.config.training.weight_decay,
-            warmup_steps=warmup_steps,
-            lr_scheduler_type=self.config.training.lr_scheduler,
-            max_steps=self.config.training.max_steps if self.config.training.max_steps > 0 else -1,
-            logging_steps=self.config.training.logging_steps,
-            save_steps=self.config.training.save_steps,
-            save_total_limit=self.config.training.save_total_limit,
+            num_train_epochs=training.num_epochs,
+            per_device_train_batch_size=training.per_device_batch_size,
+            per_device_eval_batch_size=training.per_device_batch_size,
+            gradient_accumulation_steps=training.gradient_accumulation_steps,
+            learning_rate=training.learning_rate,
+            weight_decay=training.weight_decay,
+            lr_scheduler_type=training.lr_scheduler,
+            max_steps=max_steps,
+            logging_steps=training.logging_steps,
+            save_steps=training.save_steps,
+            save_total_limit=training.save_total_limit,
             eval_strategy="steps" if self.config.data.eval_path else "no",
-            eval_steps=self.config.training.eval_steps if self.config.data.eval_path else None,
-            fp16=self.config.training.fp16,
-            bf16=self.config.training.bf16,
-            tf32=self.config.training.tf32,
-            seed=self.config.training.seed,
+            eval_steps=training.eval_steps if self.config.data.eval_path else None,
+            fp16=training.fp16,
+            bf16=training.bf16,
+            tf32=training.tf32,
+            seed=training.seed,
             logging_dir=logging_dir,
             report_to=report_to,
             deepspeed=deepspeed_config,
@@ -292,9 +205,8 @@ class LLMTrainer:
             gradient_checkpointing=self.config.model.gradient_checkpointing,
             torch_compile=False,
             logging_nan_inf_filter=False,
+            **warmup_kwargs,
         )
-
-        return args
 
     def train(self):
         """运行训练"""
@@ -322,10 +234,7 @@ class LLMTrainer:
             logging.info(f"从检查点恢复: {resume_from_checkpoint}")
 
         # 创建回调
-        callbacks = [
-            SpeedMonitorCallback(),
-            CheckpointRecoveryCallback(),
-        ]
+        callbacks = [SpeedMonitorCallback()]
 
         # 创建训练器
         self.trainer = Trainer(
