@@ -22,7 +22,7 @@ platform: "local"
 # --- 模型配置 ---
 model:
   # 模型路径（AI平台会被 BASE_MODEL_PATH 覆盖）
-  name_or_path: "/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1"
+  name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
 
   # 数据集是对话格式，使用 qwen3 模板
   sft_type: "qwen3"
