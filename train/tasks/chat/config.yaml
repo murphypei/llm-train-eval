@@ -22,13 +22,11 @@ platform: "local"
 # --- 模型配置 ---
 model:
   # 模型路径（AI平台会被 BASE_MODEL_PATH 覆盖）
+  # 数据源：gd5c-Qwen3-Next-80B-A3B-Instruct
+  # /apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct
   name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
-
-  # 数据集是对话格式，使用 qwen3 模板
   sft_type: "qwen3"
-
-  # 测试时可以用较小的长度
-  max_length: 2048
+  max_length: 1024
 
   # 优化选项
   use_flash_attention: true
@@ -98,7 +96,7 @@ deepspeed:
 # --- LoRA/QLoRA 配置 ---
 lora:
   # 是否启用 LoRA
-  enabled: false
+  enabled: true
 
   # LoRA 秩（越大效果越好但显存占用越多，推荐 64-256）
   r: 64
@@ -110,12 +108,12 @@ lora:
   dropout: 0.05
 
   # 是否使用 QLoRA (4-bit 量化，可大幅减少显存占用)
-  use_qlora: false
+  use_qlora: true
 
   # 量化配置 (仅 QLoRA 有效)
-  quantization_bits: 4  # 4 或 8
-  double_quant: true    # 嵌套量化，进一步节省显存
-  quant_type: "nf4"     # nf4 或 fp4
+  quantization_bits: 4 # 4 或 8
+  double_quant: true # 嵌套量化，进一步节省显存
+  quant_type: "nf4" # nf4 或 fp4
 
   # 目标模块（通常不需要修改）
   target_modules:
@@ -134,12 +132,12 @@ lora:
 # --- 日志配置 ---
 logging:
   log_level: "info"
-  report_to: "tensorboard"  # tensorboard, wandb, all, none
+  report_to: "tensorboard" # tensorboard, wandb, all, none
 
   wandb:
-    project: "llm-train-eval"
+    project: "vip-agent"
     entity: "vip"
-    run_name: "example"
+    run_name: "chat-v1"
     base_url: "http://gd17-llm-002-wandb.vip.vip.com"
     api_key: "local-94b1dec19c8036a97a7414183d12f81c33d3578c"
 
