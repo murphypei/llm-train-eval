@@ -1,0 +1,128 @@
+# ==========================================
+# 训练配置文件 - 兼容本地和 AI 训练平台
+# ==========================================
+# 此配置同时支持本地开发和 AI 平台训练
+#
+# 启动方式:
+#   本地: bash train/run_train.sh --task example
+#   AI平台: bash train/run_train.sh --task example --platform ai
+#
+# 环境变量覆盖（会自动覆盖以下配置）:
+#   BASE_MODEL_PATH       -> model.name_or_path
+#   TRAIN_DATASET_PATH    -> data.train_path
+#   DATA_CACHE_DIR        -> data.cache_dir
+#   DATA_OUTPUT_DIR       -> data.output_dir
+#   WANDB_PROJECT_NAME    -> logging.wandb.project
+#   WANDB_RUN_NAME        -> logging.wandb.run_name
+#
+# 分布式训练由 torchrun 自动配置，无需修改此文件
+
+platform: "local"
+
+# --- 模型配置 ---
+model:
+  # 模型路径（AI平台会被 BASE_MODEL_PATH 覆盖）
+  name_or_path: "/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1"
+
+  # 数据集是对话格式，使用 qwen3 模板
+  sft_type: "qwen3"
+
+  # 测试时可以用较小的长度
+  max_length: 2048
+
+  # 优化选项
+  use_flash_attention: true
+  use_fused_rms_norm: false
+  gradient_checkpointing: false
+  use_moe_parallel: false
+  use_pack_qkv_mlp: false
+
+# --- 数据配置 ---
+data:
+  # 训练数据路径（AI平台可覆盖）
+  train_path: "/apps/dat/nlp/murphy.pei/datasets/tat-su-alpaca.jsonl"
+
+  # 评估集（可选）
+  eval_path: null
+
+  cache_dir: "/home/llms/.cache/data_cache"
+  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat_20260331/output"
+  preprocessing_num_workers: 4
+
+  concat_to_max_length: false
+  mix_up_epochs: false
+  share_kv_cache: false
+
+# --- 训练配置 ---
+training:
+  seed: 42
+
+  # 只跑 1 轮用于测试
+  num_epochs: 1
+
+  # 单卡小 batch
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 2
+
+  learning_rate: 1.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  lr_scheduler: "cosine"
+
+  # 或者设置最大步数，快速结束
+  max_steps: 50
+
+  # 频繁保存和日志，方便观察
+  save_steps: 25
+  save_total_limit: 2
+  logging_steps: 5
+  eval_steps: 25
+
+  # 精度设置
+  fp16: false
+  bf16: true
+  tf32: true
+
+# --- DeepSpeed配置 ---
+# 根据 stage 自动从 ds_configs/ 目录加载对应配置文件:
+#   stage=1 -> ds_configs/deepspeed_zero1.json  # ZeRO-1, 数据并行
+#   stage=2 -> ds_configs/deepspeed_zero2.json  # ZeRO-2, 梯度切片
+#   stage=3 -> ds_configs/deepspeed_zero3.json  # ZeRO-3, 参数切片(大模型推荐)
+deepspeed:
+  # 单卡测试时关闭 DeepSpeed
+  enabled: true
+  # 选择ZeRO阶段 (1, 2 或 3)
+  stage: 3
+
+# --- 日志配置 ---
+logging:
+  log_level: "info"
+  report_to: "tensorboard"  # tensorboard, wandb, all, none
+
+  wandb:
+    project: "llm-train-eval"
+    entity: "vip"
+    run_name: "example"
+    base_url: "http://gd17-llm-002-wandb.vip.vip.com"
+    api_key: "local-94b1dec19c8036a97a7414183d12f81c33d3578c"
+
+# ==========================================
+# 使用示例
+# ==========================================
+#
+# 1. 本地单卡测试:
+#    bash train/run_train.sh --task example
+#
+# 2. 本地多卡训练:
+#    bash train/run_train.sh --task example --devices 0,1,2,3
+#
+# 3. AI 平台训练:
+#    bash train/run_train.sh --task example --platform ai
+#
+# ==========================================
+# 生产环境建议修改:
+# ==========================================
+# 1. 更换更大的模型: model.name_or_path: "Qwen/Qwen2.5-7B-Instruct"
+# 2. 增加训练轮数: training.num_epochs: 3
+# 3. 增大 batch size: training.per_device_batch_size: 2
+# 4. 启用 DeepSpeed ZeRO-3: deepspeed.stage: 3
