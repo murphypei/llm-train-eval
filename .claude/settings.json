@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -c \":*)",
+      "Bash(python -c \"import yaml; print\\(''yaml ok''\\)\")",
+      "Bash(pip install:*)",
+      "Bash(python3 -c \"import yaml; print\\(''yaml ok''\\)\")",
+      "Bash(python3 -m pip install pyyaml -q)",
+      "Bash(python3 evaluate/evaluate.py --task guide_copy)",
+      "Bash(head -100 /Users/murphy01.pei/workspace/code/llm-train-eval/evaluate/tasks/guide_copy/results/*.json)",
+      "Bash(git config:*)",
+      "Bash(git lg:*)",
+      "Bash(python3 -c \"from evaluate.metrics.llm_judge_metric import LLMJudgeMetric; print\\(''LLMJudgeMetric imported successfully''\\)\")",
+      "Bash(python -c \"from evaluate.evaluate import TaskEvaluator; print\\(''导入成功''\\)\")",
+      "Bash(python3 -c \"from evaluate.evaluate import TaskEvaluator; print\\(''导入成功''\\)\")",
+      "Bash(python3 -c \"from evaluate.evaluate import TaskEvaluator; print\\(''''导入成功''''\\)\")",
+      "Bash(ls -la /Users/murphy01.pei/workspace/code/llm-train-eval/*.sh)",
+      "Bash(python -c \"from config import TrainConfig; c = TrainConfig.from_yaml\\(''tasks/chat_v1/config.yaml''\\); print\\(''配置加载成功!''\\); print\\(f''模型: {c.model.name_or_path}''\\); print\\(f''数据集: {c.data.dataset_name}''\\); print\\(f''DeepSpeed Stage: {c.deepspeed.stage}''\\)\")",
+      "Bash(git checkout:*)",
+      "Bash(python train/swift_train.py --config train/tasks/chat_v1/config.yaml --dry-run)",
+      "Bash(python3 train/swift_train.py --config train/tasks/chat_v1/config.yaml --dry-run)",
+      "Bash(swift sft:*)"
+    ]
+  }
+}
