@@ -9,5 +9,6 @@ pillow
 tqdm
 
 # QLoRA/LoRA 支持 (与 torch 2.6.0 + transformers 5.3.0 兼容)
+# transformers 5.3.0 要求 bitsandbytes>=0.46.1 才能使用 4-bit 量化
 peft==0.14.0
-bitsandbytes==0.45.0
+bitsandbytes>=0.46.1

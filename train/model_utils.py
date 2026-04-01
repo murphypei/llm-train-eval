@@ -8,6 +8,7 @@ import os
 from typing import Any, Dict
 
 import torch
+import torch.distributed as dist
 from config import DeepSpeedConfig, LoraConfig, ModelConfig, TrainingConfig
 from peft import LoraConfig as PEFT_LoraConfig
 from peft import get_peft_model, prepare_model_for_kbit_training
@@ -135,8 +136,15 @@ class GenericHandler(ModelHandler):
             load_kwargs = {
                 "quantization_config": bnb_config,
                 "trust_remote_code": True,
-                "device_map": "auto",
             }
+            # 分布式环境下避免使用 device_map="auto"
+            if dist.is_available() and dist.is_initialized():
+                local_rank = int(os.environ.get("LOCAL_RANK", 0))
+                load_kwargs["device_map"] = {"": local_rank}
+                logging.info(f"分布式训练: 模型加载到 GPU {local_rank}")
+            else:
+                load_kwargs["device_map"] = "auto"
+                logging.info("单卡训练: 使用 device_map=auto")
             logging.info("使用 QLoRA 量化加载模型")
         else:
             dtype = torch.bfloat16 if training_config.bf16 else torch.float16 if training_config.fp16 else torch.float32
@@ -144,6 +152,7 @@ class GenericHandler(ModelHandler):
                 "torch_dtype": dtype,
                 "trust_remote_code": True,
             }
+            logging.info(f"使用 dtype={dtype} 加载模型")
 
         if self.config.use_flash_attention:
             load_kwargs["attn_implementation"] = "flash_attention_2"
