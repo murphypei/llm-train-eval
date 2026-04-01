@@ -20,13 +20,15 @@
 platform: "local"
 
 # --- 模型配置 ---
+# Qwen3-32B 配置（2卡 H20 80GB）
+# 32B 模型可在 2*H20 上用 ZeRO-2 更高效训练
 model:
   # 模型路径（AI平台会被 BASE_MODEL_PATH 覆盖）
   # 数据源：gd5c-Qwen3-Next-80B-A3B-Instruct
   # name_or_path: "/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1"
-  name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
+  name_or_path: "/apps/dat/file/llm/model/Qwen3-32B"
   sft_type: "qwen3"
-  max_length: 2048
+  max_length: 4096
 
   # 优化选项
   use_flash_attention: true
@@ -44,7 +46,7 @@ data:
   eval_path: null
 
   cache_dir: "/home/llms/.cache/data_cache"
-  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat/output/20260331"
+  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat/output/qwen3-32b-lora32-20260401"
   preprocessing_num_workers: 4
 
   concat_to_max_length: false
@@ -52,67 +54,46 @@ data:
   share_kv_cache: false
 
 # --- 训练配置 ---
-# 2卡H20(80GB) + DeepSpeed ZeRO-3 + LoRA 训练 80B 模型
 training:
-  seed: 42
-
-  # 训练轮数
+  seed: 8341
   num_epochs: 3
 
-  # 2卡配置：per_device_batch_size * 卡数 * gradient_accumulation = 有效batch
-  per_device_batch_size: 2
-  gradient_accumulation_steps: 4  # 总batch = 2*2*4 = 16
+  # 2卡：per_device_batch_size=4, grad_accum=2，总 batch=16
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 2
 
-  # LoRA学习率可比全参数高5-10倍
-  learning_rate: 2.0e-4
+  learning_rate: 1.0e-4
   weight_decay: 0.01
   warmup_steps: 10
   lr_scheduler: "cosine"
 
-  # 不限制步数，按epoch训练
   max_steps: -1
 
-  # 保存和日志
-  save_steps: 200
-  save_total_limit: 2
+  save_steps: 100
+  save_total_limit: 3
   logging_steps: 10
-  eval_steps: 200
+  eval_steps: 100
 
-  # 精度设置
   fp16: false
   bf16: true
   tf32: true
 
 # --- DeepSpeed配置 ---
-# 80B模型用ZeRO-3进行参数分片
-# 如需使用 offload 配置: config_name: "ds_zero3_offload"
 deepspeed:
   enabled: true
-  config_name: "ds_zero3"  # 可选: ds_zero1, ds_zero2, ds_zero3, ds_zero3_offload
+  config_name: "ds_zero2"
 
 # --- LoRA配置 ---
-# 80B模型 + DeepSpeed ZeRO-3 + 普通 LoRA
 lora:
-  # 启用 LoRA
   enabled: true
-
-  # 训练完成自动合并lora参数
   merge_on_save: true
 
-  # LoRA参数
-  r: 64
-  alpha: 128
+  r: 32
+  alpha: 64  # alpha 保持 r 的 2 倍
   dropout: 0.05
 
-  # 使用普通 LoRA（非QLoRA），与DeepSpeed ZeRO-3配合
   use_qlora: false
 
-  # 量化配置（仅QLoRA有效，此处忽略）
-  quantization_bits: 4
-  double_quant: true
-  quant_type: "nf4"
-
-  # 目标模块
   target_modules:
     - "q_proj"
     - "k_proj"
@@ -122,7 +103,6 @@ lora:
     - "up_proj"
     - "down_proj"
 
-  # 通常不需要训练Embedding和LM Head
   trainable_embeddings: false
   trainable_lm_head: false
 
