@@ -51,7 +51,7 @@ data:
   share_kv_cache: false
 
 # --- 训练配置 ---
-# 2卡200G显存 + QLoRA 训练 80B 模型配置
+# 2卡H20(80GB) + DeepSpeed ZeRO-3 + LoRA 训练 80B 模型
 training:
   seed: 42
 
@@ -83,30 +83,30 @@ training:
   tf32: true
 
 # --- DeepSpeed配置 ---
-# 2卡QLoRA建议用ZeRO-2，无需ZeRO-3的参数分片
+# 80B模型用ZeRO-3进行参数分片
+# 如需使用 offload 配置: config_name: "ds_zero3_offload"
 deepspeed:
   enabled: true
-  # QLoRA使用ZeRO-2即可，ZeRO-3对量化模型无益且增加通信开销
-  stage: 2
+  config_name: "ds_zero3"  # 可选: ds_zero1, ds_zero2, ds_zero3, ds_zero3_offload
 
-# --- LoRA/QLoRA 配置 ---
-# 2卡200G显存训练80B模型配置
+# --- LoRA配置 ---
+# 80B模型 + DeepSpeed ZeRO-3 + 普通 LoRA
 lora:
   # 启用 LoRA
   enabled: true
 
-  # 2卡显存有限，r用64即可（效果足够且省显存）
+  # LoRA参数
   r: 64
-  alpha: 128        # alpha = 2 * r
+  alpha: 128
   dropout: 0.05
 
-  # 必须使用QLoRA，4-bit量化大幅省显存
-  use_qlora: true
+  # 使用普通 LoRA（非QLoRA），与DeepSpeed ZeRO-3配合
+  use_qlora: false
 
-  # 量化配置
+  # 量化配置（仅QLoRA有效，此处忽略）
   quantization_bits: 4
-  double_quant: true    # 嵌套量化进一步省显存
-  quant_type: "nf4"     # nf4比fp4精度更好
+  double_quant: true
+  quant_type: "nf4"
 
   # 目标模块
   target_modules:

@@ -8,11 +8,20 @@ import os
 from typing import Any, Dict
 
 import torch
-import torch.distributed as dist
 from config import DeepSpeedConfig, LoraConfig, ModelConfig, TrainingConfig
 from peft import LoraConfig as PEFT_LoraConfig
 from peft import get_peft_model, prepare_model_for_kbit_training
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+
+
+def get_torch_dtype(training_config: TrainingConfig) -> torch.dtype:
+    """根据训练配置获取 torch dtype"""
+    if training_config.bf16:
+        return torch.bfloat16
+    elif training_config.fp16:
+        return torch.float16
+    else:
+        return torch.float32
 
 
 def apply_lora(model: torch.nn.Module, lora_config: LoraConfig) -> torch.nn.Module:
@@ -107,7 +116,7 @@ class ModelHandler:
     def load_tokenizer(self, model_path: str):
         raise NotImplementedError
 
-    def load_model(self, model_path: str, training_config: TrainingConfig):
+    def load_model(self, model_path: str, training_config: TrainingConfig, use_deepspeed: bool = False):
         raise NotImplementedError
 
 
@@ -129,30 +138,30 @@ class GenericHandler(ModelHandler):
                 use_fast=False,
             )
 
-    def load_model(self, model_path: str, training_config: TrainingConfig):
+    def load_model(self, model_path: str, training_config: TrainingConfig, use_deepspeed: bool = False):
         bnb_config = get_quantization_config(self.lora_config)
+        use_qlora = bnb_config is not None
 
-        if bnb_config is not None:
+        # 构建基础 load_kwargs
+        if use_qlora:
             load_kwargs = {
                 "quantization_config": bnb_config,
                 "trust_remote_code": True,
+                "device_map": "auto",
             }
-            # 分布式环境下避免使用 device_map="auto"
-            if dist.is_available() and dist.is_initialized():
-                local_rank = int(os.environ.get("LOCAL_RANK", 0))
-                load_kwargs["device_map"] = {"": local_rank}
-                logging.info(f"分布式训练: 模型加载到 GPU {local_rank}")
-            else:
-                load_kwargs["device_map"] = "auto"
-                logging.info("单卡训练: 使用 device_map=auto")
-            logging.info("使用 QLoRA 量化加载模型")
+            logging.info("使用 QLoRA 量化加载模型 (device_map=auto)")
         else:
-            dtype = torch.bfloat16 if training_config.bf16 else torch.float16 if training_config.fp16 else torch.float32
+            dtype = get_torch_dtype(training_config)
             load_kwargs = {
                 "torch_dtype": dtype,
                 "trust_remote_code": True,
             }
-            logging.info(f"使用 dtype={dtype} 加载模型")
+            # DeepSpeed 训练时不设置 device_map，让 ZeRO 自动分片
+            if use_deepspeed:
+                logging.info(f"DeepSpeed + LoRA: 模型加载到 CPU，dtype={dtype}，由 ZeRO 自动分片")
+            else:
+                load_kwargs["device_map"] = "auto"
+                logging.info(f"使用 dtype={dtype} 加载模型 (device_map=auto)")
 
         if self.config.use_flash_attention:
             load_kwargs["attn_implementation"] = "flash_attention_2"
@@ -223,10 +232,9 @@ def load_deepspeed_config(config_path: str) -> Dict[str, Any]:
 
 
 def generate_deepspeed_config(ds_config: DeepSpeedConfig, training_config: TrainingConfig) -> Dict[str, Any]:
-    """根据 stage 从 ds_configs/ 目录加载对应的 DeepSpeed 配置"""
-    # 获取 ds_configs 目录路径（与 model_utils.py 同级）
+    """从 ds_configs/ 目录加载 DeepSpeed 配置"""
     ds_configs_dir = os.path.join(os.path.dirname(__file__), "ds_configs")
-    config_file = f"ds_zero{ds_config.stage}.json"
+    config_file = f"{ds_config.config_name}.json"
     config_path = os.path.join(ds_configs_dir, config_file)
 
     if not os.path.exists(config_path):

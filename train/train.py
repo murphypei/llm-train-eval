@@ -133,7 +133,8 @@ class LLMTrainer:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
         # 加载模型（handler 内部已处理梯度检查点）
-        self.model = handler.load_model(self.config.model.name_or_path, self.config.training)
+        use_deepspeed = self.config.deepspeed.enabled
+        self.model = handler.load_model(self.config.model.name_or_path, self.config.training, use_deepspeed)
 
         logging.info(f"模型已加载: {self.model.__class__.__name__}")
         logging.info(f"模型参数量: {sum(p.numel() for p in self.model.parameters()) / 1e6:.2f}M")
@@ -298,6 +299,9 @@ def main():
 
     # 解析相对路径（相对于配置文件所在目录）
     config.resolve_paths()
+
+    # 验证配置合法性
+    config.validate()
 
     # 注意：分布式配置由 torchrun 自动设置环境变量
     # HuggingFace Trainer 会自动读取 WORLD_SIZE, RANK, LOCAL_RANK 等变量

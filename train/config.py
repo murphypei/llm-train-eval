@@ -108,14 +108,15 @@ class TrainingConfig:
 class DeepSpeedConfig:
     """DeepSpeed配置
 
-    根据 stage 自动从 ds_configs/ 目录加载对应配置文件:
-    - stage=1 -> ds_configs/deepspeed_zero1.json
-    - stage=2 -> ds_configs/deepspeed_zero2.json
-    - stage=3 -> ds_configs/deepspeed_zero3.json
+    从 ds_configs/ 目录加载配置文件:
+    - config_name="ds_zero1" -> ds_configs/ds_zero1.json
+    - config_name="ds_zero2" -> ds_configs/ds_zero2.json
+    - config_name="ds_zero3" -> ds_configs/ds_zero3.json
+    - config_name="ds_zero3_offload" -> ds_configs/ds_zero3_offload.json
     """
 
     enabled: bool = field(default=True)
-    stage: int = field(default=3, metadata={"help": "ZeRO阶段: 1, 2 或 3"})
+    config_name: str = field(default="ds_zero3", metadata={"help": "DeepSpeed配置文件名，如 ds_zero3, ds_zero3_offload"})
 
 
 @dataclass
@@ -152,6 +153,23 @@ class TrainConfig:
 
     # 内部使用：配置文件所在目录
     _config_dir: str = field(default="", repr=False)
+
+    def validate(self) -> None:
+        """验证配置是否合法，冲突时抛出 ValueError"""
+        ds_enabled = self.deepspeed.enabled
+        lora_enabled = self.lora.enabled
+        use_qlora = self.lora.use_qlora
+
+        # 只有 QLoRA + DeepSpeed 是冲突的
+        if ds_enabled and lora_enabled and use_qlora:
+            msg = (
+                "配置冲突: DeepSpeed + QLoRA 同时启用\n"
+                "\n原因: bitsandbytes 4-bit 量化与 DeepSpeed ZeRO 不兼容。\n"
+                "\n推荐方案（二选一）:\n"
+                "1. 显存紧张: 只用 QLoRA (use_qlora=true), 关闭 DeepSpeed (enabled=false)\n"
+                "2. 追求效果: 使用 DeepSpeed ZeRO-3 + 普通 LoRA (use_qlora=false)\n"
+            )
+            raise ValueError(msg)
 
     @classmethod
     def from_yaml(cls, yaml_path: str) -> "TrainConfig":
