@@ -66,7 +66,7 @@ training:
   # LoRA学习率可比全参数高5-10倍
   learning_rate: 2.0e-4
   weight_decay: 0.01
-  warmup_ratio: 0.03
+  warmup_steps: 10
   lr_scheduler: "cosine"
 
   # 不限制步数，按epoch训练
@@ -95,6 +95,9 @@ deepspeed:
 lora:
   # 启用 LoRA
   enabled: true
+
+  # 训练完成自动合并lora参数
+  merge_on_save: true
 
   # LoRA参数
   r: 64

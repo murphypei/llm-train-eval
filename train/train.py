@@ -22,7 +22,8 @@ from datetime import datetime
 from config import TrainConfig
 from data_utils import DataProcessor
 from model_utils import AutoModelHandler, generate_deepspeed_config
-from transformers import Trainer
+from peft import PeftModel
+from transformers import AutoModelForCausalLM, Trainer
 from transformers import TrainingArguments as HFTrainingArguments
 from transformers.trainer_callback import TrainerCallback, TrainerControl, TrainerState
 
@@ -116,11 +117,7 @@ class LLMTrainer:
         logging.info(f"从{self.config.model.name_or_path}加载模型")
 
         # 获取合适的处理器，传递 LoRA 配置
-        handler = AutoModelHandler.get_handler(
-            self.config.model.name_or_path,
-            self.config.model,
-            self.config.lora
-        )
+        handler = AutoModelHandler.get_handler(self.config.model.name_or_path, self.config.model, self.config.lora)
 
         # 加载分词器
         self.tokenizer = handler.load_tokenizer(self.config.model.name_or_path)
@@ -264,7 +261,57 @@ class LLMTrainer:
         logging.info("训练完成！")
         logging.info(f"最终模型保存到: {training_args.output_dir}")
 
+        # 自动合并 LoRA 权重（只在主进程执行）
+        if self._should_merge_lora():
+            self._merge_and_save_lora(training_args.output_dir)
+
         return metrics
+
+    def _should_merge_lora(self) -> bool:
+        """检查是否需要合并 LoRA 权重"""
+        # 检查是否启用 LoRA 且配置要求合并
+        if not self.config.lora.enabled or not self.config.lora.merge_on_save:
+            return False
+
+        # 分布式训练时只在主进程合并
+        if int(os.environ.get("WORLD_SIZE", 1)) > 1:
+            rank = int(os.environ.get("RANK", 0))
+            return rank == 0
+
+        return True
+
+    def _merge_and_save_lora(self, output_dir: str):
+        """合并 LoRA 权重到基础模型并保存"""
+        try:
+            logging.info("开始合并 LoRA 权重到基础模型...")
+
+            merged_dir = os.path.join(output_dir, "merged")
+            os.makedirs(merged_dir, exist_ok=True)
+
+            # 重新加载基础模型（避免训练状态的干扰）
+            logging.info(f"重新加载基础模型: {self.config.model.name_or_path}")
+            base_model = AutoModelForCausalLM.from_pretrained(
+                self.config.model.name_or_path,
+                torch_dtype=self.model.dtype,
+                trust_remote_code=True,
+            )
+
+            # 加载 LoRA 权重并合并
+            logging.info("加载 LoRA 权重并合并...")
+            model = PeftModel.from_pretrained(base_model, output_dir)
+            model = model.merge_and_unload()
+
+            # 保存合并后的模型
+            logging.info(f"保存合并后的模型到: {merged_dir}")
+            model.save_pretrained(merged_dir)
+            self.tokenizer.save_pretrained(merged_dir)
+
+            logging.info("LoRA 权重合并完成！")
+
+        except Exception as e:
+            logging.error(f"合并 LoRA 权重失败: {e}")
+            logging.error("请手动合并，或使用 peft 库提供的合并工具")
+            raise
 
 
 # ============================================================================
