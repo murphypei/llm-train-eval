@@ -1,7 +1,6 @@
 .venv
 .train_venv
 .eval_venv
-.claude
 __pycache__
 logs
 output
@@ -17,3 +16,5 @@ output
 
 # 评估结果
 evaluate/tasks/guide_copy/results
+
+!.claude/**
