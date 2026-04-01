@@ -110,12 +110,12 @@ class DataCollatorForSupervisedDataset:
 
         # 处理prompt（用于KV cache共享）
         prompt = None
-        if "prompt" in instances[0]:
+        if "prompt" in instances[0] and instances[0]["prompt"] is not None:
             prompt = instances[0]["prompt"]
             if len(instances) > 1:
                 # 验证批次中所有样本有相同的prompt
                 assert all(
-                    x["prompt"].tolist() == prompt.tolist() for x in instances
+                    x["prompt"] is not None and x["prompt"].tolist() == prompt.tolist() for x in instances
                 ), "批次混合不同prompt不支持KV cache共享"
 
         result = {

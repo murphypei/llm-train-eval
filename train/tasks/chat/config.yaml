@@ -23,7 +23,8 @@ platform: "local"
 model:
   # 模型路径（AI平台会被 BASE_MODEL_PATH 覆盖）
   # 数据源：gd5c-Qwen3-Next-80B-A3B-Instruct
-  name_or_path: "/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1"
+  # name_or_path: "/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1"
+  name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
   sft_type: "qwen3"
   max_length: 2048
 
