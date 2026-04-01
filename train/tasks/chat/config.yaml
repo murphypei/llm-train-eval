@@ -58,9 +58,9 @@ training:
   seed: 8341
   num_epochs: 3
 
-  # 2卡：per_device_batch_size=4, grad_accum=2，总 batch=16
-  per_device_batch_size: 4
-  gradient_accumulation_steps: 2
+  # 2卡：总 batch=16
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 4
 
   learning_rate: 1.0e-4
   weight_decay: 0.01
@@ -81,7 +81,7 @@ training:
 # --- DeepSpeed配置 ---
 deepspeed:
   enabled: true
-  config_name: "ds_zero2"
+  config_name: "ds_zero3"
 
 # --- LoRA配置 ---
 lora:
