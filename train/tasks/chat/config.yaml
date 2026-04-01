@@ -23,10 +23,9 @@ platform: "local"
 model:
   # 模型路径（AI平台会被 BASE_MODEL_PATH 覆盖）
   # 数据源：gd5c-Qwen3-Next-80B-A3B-Instruct
-  # /apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct
-  name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
+  name_or_path: "/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1"
   sft_type: "qwen3"
-  max_length: 1024
+  max_length: 2048
 
   # 优化选项
   use_flash_attention: true
@@ -52,29 +51,31 @@ data:
   share_kv_cache: false
 
 # --- 训练配置 ---
+# 2卡200G显存 + QLoRA 训练 80B 模型配置
 training:
   seed: 42
 
-  # 只跑 1 轮用于测试
-  num_epochs: 1
+  # 训练轮数
+  num_epochs: 3
 
-  # 单卡小 batch
-  per_device_batch_size: 1
-  gradient_accumulation_steps: 2
+  # 2卡配置：per_device_batch_size * 卡数 * gradient_accumulation = 有效batch
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 4  # 总batch = 2*2*4 = 16
 
-  learning_rate: 1.0e-5
+  # LoRA学习率可比全参数高5-10倍
+  learning_rate: 2.0e-4
   weight_decay: 0.01
-  warmup_ratio: 0.1
+  warmup_ratio: 0.03
   lr_scheduler: "cosine"
 
-  # 或者设置最大步数，快速结束
-  max_steps: 50
+  # 不限制步数，按epoch训练
+  max_steps: -1
 
-  # 频繁保存和日志，方便观察
-  save_steps: 25
+  # 保存和日志
+  save_steps: 200
   save_total_limit: 2
-  logging_steps: 5
-  eval_steps: 25
+  logging_steps: 10
+  eval_steps: 200
 
   # 精度设置
   fp16: false
@@ -82,40 +83,32 @@ training:
   tf32: true
 
 # --- DeepSpeed配置 ---
-# 根据 stage 自动从 ds_configs/ 目录加载对应配置文件:
-#   stage=1 -> ds_configs/deepspeed_zero1.json  # ZeRO-1, 数据并行
-#   stage=2 -> ds_configs/deepspeed_zero2.json  # ZeRO-2, 梯度切片
-#   stage=3 -> ds_configs/deepspeed_zero3.json  # ZeRO-3, 参数切片(大模型推荐)
+# 2卡QLoRA建议用ZeRO-2，无需ZeRO-3的参数分片
 deepspeed:
-  # 单卡测试时关闭 DeepSpeed
   enabled: true
-  # 选择ZeRO阶段 (1, 2 或 3)
-  # 注意: 使用 QLoRA 时建议关闭 DeepSpeed 或改用 ZeRO-2
-  stage: 3
+  # QLoRA使用ZeRO-2即可，ZeRO-3对量化模型无益且增加通信开销
+  stage: 2
 
 # --- LoRA/QLoRA 配置 ---
+# 2卡200G显存训练80B模型配置
 lora:
-  # 是否启用 LoRA
+  # 启用 LoRA
   enabled: true
 
-  # LoRA 秩（越大效果越好但显存占用越多，推荐 64-256）
+  # 2卡显存有限，r用64即可（效果足够且省显存）
   r: 64
-
-  # LoRA alpha（缩放因子，推荐 r 的 2 倍）
-  alpha: 128
-
-  # Dropout 率
+  alpha: 128        # alpha = 2 * r
   dropout: 0.05
 
-  # 是否使用 QLoRA (4-bit 量化，可大幅减少显存占用)
+  # 必须使用QLoRA，4-bit量化大幅省显存
   use_qlora: true
 
-  # 量化配置 (仅 QLoRA 有效)
-  quantization_bits: 4 # 4 或 8
-  double_quant: true # 嵌套量化，进一步节省显存
-  quant_type: "nf4" # nf4 或 fp4
+  # 量化配置
+  quantization_bits: 4
+  double_quant: true    # 嵌套量化进一步省显存
+  quant_type: "nf4"     # nf4比fp4精度更好
 
-  # 目标模块（通常不需要修改）
+  # 目标模块
   target_modules:
     - "q_proj"
     - "k_proj"
@@ -125,7 +118,7 @@ lora:
     - "up_proj"
     - "down_proj"
 
-  # 是否训练 Embedding 和 LM Head（通常不需要）
+  # 通常不需要训练Embedding和LM Head
   trainable_embeddings: false
   trainable_lm_head: false
 

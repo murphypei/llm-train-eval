@@ -27,8 +27,10 @@ def apply_lora(model: torch.nn.Module, lora_config: LoraConfig) -> torch.nn.Modu
     if not lora_config.enabled:
         return model
 
-    logging.info(f"应用 LoRA 配置: r={lora_config.r}, alpha={lora_config.alpha}, "
-                 f"dropout={lora_config.dropout}, use_qlora={lora_config.use_qlora}")
+    logging.info(
+        f"应用 LoRA 配置: r={lora_config.r}, alpha={lora_config.alpha}, "
+        f"dropout={lora_config.dropout}, use_qlora={lora_config.use_qlora}"
+    )
 
     # 如果是 QLoRA (4-bit/8-bit 量化模型)，需要先准备
     if lora_config.use_qlora:
@@ -47,11 +49,8 @@ def apply_lora(model: torch.nn.Module, lora_config: LoraConfig) -> torch.nn.Modu
         bias="none",
         task_type="CAUSAL_LM",
         # 嵌入层和 LM head 可训练性
-        modules_to_save=(
-            ["embed_tokens"] if lora_config.trainable_embeddings else []
-        ) + (
-            ["lm_head"] if lora_config.trainable_lm_head else []
-        ),
+        modules_to_save=(["embed_tokens"] if lora_config.trainable_embeddings else [])
+        + (["lm_head"] if lora_config.trainable_lm_head else []),
     )
 
     # 应用 LoRA
@@ -82,8 +81,9 @@ def get_quantization_config(lora_config: LoraConfig) -> BitsAndBytesConfig | Non
             bnb_4bit_use_double_quant=lora_config.double_quant,
             bnb_4bit_quant_type=lora_config.quant_type,  # nf4 or fp4
         )
-        logging.info(f"使用 4-bit 量化: quant_type={lora_config.quant_type}, "
-                     f"double_quant={lora_config.double_quant}")
+        logging.info(
+            f"使用 4-bit 量化: quant_type={lora_config.quant_type}, " f"double_quant={lora_config.double_quant}"
+        )
     elif lora_config.quantization_bits == 8:
         bnb_config = BitsAndBytesConfig(
             load_in_8bit=True,
@@ -139,11 +139,7 @@ class GenericHandler(ModelHandler):
             }
             logging.info("使用 QLoRA 量化加载模型")
         else:
-            dtype = (
-                torch.bfloat16 if training_config.bf16
-                else torch.float16 if training_config.fp16
-                else torch.float32
-            )
+            dtype = torch.bfloat16 if training_config.bf16 else torch.float16 if training_config.fp16 else torch.float32
             load_kwargs = {
                 "torch_dtype": dtype,
                 "trust_remote_code": True,
@@ -196,9 +192,7 @@ class AutoModelHandler:
         return "qwen3"
 
     @classmethod
-    def get_handler(
-        cls, model_path: str, config: ModelConfig, lora_config: LoraConfig | None = None
-    ) -> ModelHandler:
+    def get_handler(cls, model_path: str, config: ModelConfig, lora_config: LoraConfig | None = None) -> ModelHandler:
         """获取模型的合适处理器"""
         model_type = cls.detect_model_type(model_path)
         handler_class = cls.HANDLERS.get(model_type)
