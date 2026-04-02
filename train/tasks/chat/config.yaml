@@ -86,7 +86,6 @@ deepspeed:
 # --- LoRA配置 ---
 lora:
   enabled: true
-  merge_on_save: true
 
   r: 32
   alpha: 64  # alpha 保持 r 的 2 倍

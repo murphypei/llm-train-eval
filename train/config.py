@@ -43,9 +43,6 @@ class LoraConfig:
     trainable_embeddings: bool = field(default=False)
     trainable_lm_head: bool = field(default=False)
 
-    # 训练完成后是否自动合并 LoRA 权重到基础模型
-    merge_on_save: bool = field(default=True, metadata={"help": "训练完成后自动合并 LoRA 权重到基础模型"})
-
 
 @dataclass
 class ModelConfig:
