@@ -56,15 +56,15 @@ data:
 # --- 训练配置 ---
 training:
   seed: 8341
-  num_epochs: 3
+  num_epochs: 1
 
   # 2卡：总 batch=16
   per_device_batch_size: 2
   gradient_accumulation_steps: 4
 
-  learning_rate: 1.0e-4
+  learning_rate: 2.0e-4
   weight_decay: 0.01
-  warmup_steps: 10
+  warmup_steps: 100
   lr_scheduler: "cosine"
 
   max_steps: -1
