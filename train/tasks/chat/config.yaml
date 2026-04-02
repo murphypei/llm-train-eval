@@ -26,7 +26,7 @@ model:
   # 模型路径（AI平台会被 BASE_MODEL_PATH 覆盖）
   # 数据源：gd5c-Qwen3-Next-80B-A3B-Instruct
   # name_or_path: "/apps/dat/file/llm/model/Qwen3-Next-80B-A3B-Instruct/v1"
-  name_or_path: "/apps/dat/file/llm/model/Qwen3-32B"
+  name_or_path: "/apps/dat/file/llm/model/Qwen3-0.6B/v2"
   sft_type: "qwen3"
   max_length: 4096
 
@@ -46,7 +46,7 @@ data:
   eval_path: null
 
   cache_dir: "/home/llms/.cache/data_cache"
-  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat/output/qwen3-32b-lora32-20260401"
+  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat/output/qwen3-14b-lora32-20260402"
   preprocessing_num_workers: 4
 
   concat_to_max_length: false
