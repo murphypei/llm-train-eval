@@ -46,7 +46,7 @@ data:
   eval_path: null
 
   cache_dir: "/home/llms/.cache/data_cache"
-  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat/output/qwen3-14b-lora32-20260402"
+  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat/output/qwen3-32b-lora32-20260404"
   preprocessing_num_workers: 4
 
   concat_to_max_length: false
@@ -59,8 +59,8 @@ training:
   num_epochs: 1
 
   # 2卡：总 batch=16
-  per_device_batch_size: 2
-  gradient_accumulation_steps: 4
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 8
 
   learning_rate: 2.0e-4
   weight_decay: 0.01
