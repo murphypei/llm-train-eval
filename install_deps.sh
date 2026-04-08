@@ -4,6 +4,9 @@
 
 set -x
 
+# 获取脚本所在目录（必须在最开始获取）
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # 设置 Python 版本（默认为 cp311）
 CP_VERSION="${1:-cp311}"
 
@@ -14,6 +17,7 @@ if [[ "$CP_VERSION" != "cp310" && "$CP_VERSION" != "cp311" ]]; then
 fi
 
 echo "使用 Python 版本: $CP_VERSION"
+echo "脚本目录: $SCRIPT_DIR"
 
 WHL_FILE_DIR="/apps/dat/nlp/murphy.pei/files"
 
