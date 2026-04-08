@@ -1,0 +1,11 @@
+【用户信息】
+
+{user_info}
+
+【对话历史】
+
+{history_dialogue}
+
+【当前提问】
+
+{current_query}

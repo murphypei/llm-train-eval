@@ -19,10 +19,23 @@
       "Bash(git checkout:*)",
       "Bash(python train/swift_train.py --config train/tasks/chat_v1/config.yaml --dry-run)",
       "Bash(python3 train/swift_train.py --config train/tasks/chat_v1/config.yaml --dry-run)",
-      "Bash(swift sft:*)"
+      "Bash(swift sft:*)",
+      "Bash(grep -r -E \"\\(api[_-]?key|token|password|secret|credential|private[_-]?key\\)\" --include=*.py --include=*.sh --include=*.json --include=*.yaml --include=*.yml --include=*.md -i -n)",
+      "Bash(git remote:*)",
+      "Bash(git push-github:*)",
+      "Bash(git --version)",
+      "Bash(python -m py_compile data_utils.py config.py)",
+      "Bash(mkdir -p seeds output)",
+      "Bash(rm -rf prompts)",
+      "Bash(rm -f chat_sft_dataset.jsonl belle_3_5m_cn.jsonl sharegpt_chinese.jsonl download_and_convert_dataset.py qwen3_5_chat_template.jinja)",
+      "Bash(python3 -m py_compile data_utils.py config.py)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(python3 -m py_compile generator.py main.py)"
     ],
     "additionalDirectories": [
-      "/Users/murphy01.pei/workspace/code/llm-train-eval/train"
+      "/Users/murphy01.pei/workspace/code/llm-train-eval/train",
+      "/Users/murphy01.pei/workspace/code/llm-train-eval/.git/hooks"
     ]
   }
 }
