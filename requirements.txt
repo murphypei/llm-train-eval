@@ -17,4 +17,4 @@ bitsandbytes==0.46.1
 qwen_vl_utils>=0.0.14
 liger-kernel
 
-# Note: causal-conv1d 在 install_deps.sh 中从源码编译安装
+transformers_stream_generator

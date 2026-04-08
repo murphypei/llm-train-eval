@@ -1,5 +1,5 @@
 #!/bin/bash
-# 离线安装脚本：PyTorch 2.7.0 + CUDA 11.8 + Flash Attention 2.8.3
+# 离线安装脚本：PyTorch 2.6.0 + CUDA 11.8 + Flash Attention 2.7.2
 # 使用方法: ./install_deps.sh [cp310|cp311]  默认为 cp311
 
 set -x
@@ -37,17 +37,17 @@ pip install ${WHL_FILE_DIR}/nvidia_nccl_cu11-2.21.5-py3-none-manylinux2014_x86_6
 pip install ${WHL_FILE_DIR}/nvidia_cudnn_cu11-9.0.0.312-py3-none-manylinux2014_x86_64.whl --no-deps
 
 # 安装 Triton 编译器后端
-pip install ${WHL_FILE_DIR}/triton-3.3.0-${CP_VERSION}-${CP_VERSION}-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/triton-3.2.0-${CP_VERSION}-${CP_VERSION}-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
 
 # 安装 PyTorch 核心
-pip install ${WHL_FILE_DIR}/torch-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-manylinux_2_28_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torch-2.6.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
-# 安装 PyTorch 配套库 (torch 2.7.1 对应版本)
-pip install ${WHL_FILE_DIR}/torchvision-0.22.1+cu118-${CP_VERSION}-${CP_VERSION}-manylinux_2_28_x86_64.whl --no-deps
-pip install ${WHL_FILE_DIR}/torchaudio-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-manylinux_2_28_x86_64.whl --no-deps
+# 安装 PyTorch 配套库
+pip install ${WHL_FILE_DIR}/torchvision-0.21.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torchaudio-2.6.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
-# 确保编译工具已安装
-pip install setuptools wheel ninja packaging -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
+# 最后安装 Flash Attention
+pip install ${WHL_FILE_DIR}/flash_attn-2.7.2.post1+cu11torch2.6cxx11abiFALSE-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
 # ==========================================
 # 从源码编译安装 CUDA 扩展 (Qwen3.5 必需)
@@ -66,10 +66,6 @@ if [ -f "${WHL_FILE_DIR}/causal-conv1d.zip" ]; then
     popd
 fi
 
-# 2. 安装 Flash Attention 2.8.3 (CUDA 12 版本)
-echo "安装 flash-attn 2.8.3..."
-pip install ${WHL_FILE_DIR}/flash_attn-2.8.3+cu12torch2.7cxx11abiFALSE-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
-
 # 3. 安装 flash-linear-attention >=0.4.2 (Qwen3.5 必需)
 if [ -f "${WHL_FILE_DIR}/flash-linear-attention-0.4.2.zip" ]; then
     echo "编译安装 flash-linear-attention 0.4.2..."
@@ -85,8 +81,5 @@ echo "=== CUDA 扩展编译完成 ==="
 
 # 安装其他依赖（使用清华镜像源）
 pip install -r ${SCRIPT_DIR}/requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
-
-# 安装 transformers_stream_generator
-pip install transformers_stream_generator -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
 
 echo "✅ 所有包安装完成！"
