@@ -108,24 +108,11 @@ class DataCollatorForSupervisedDataset:
         input_ids = pad_sequence(input_ids, batch_first=True, padding_value=self.tokenizer.pad_token_id)
         labels = pad_sequence(labels, batch_first=True, padding_value=IGNORE_INDEX)
 
-        # 处理prompt（用于KV cache共享）
-        prompt = None
-        if "prompt" in instances[0] and instances[0]["prompt"] is not None:
-            prompt = instances[0]["prompt"]
-            if len(instances) > 1:
-                # 验证批次中所有样本有相同的prompt
-                assert all(
-                    x["prompt"] is not None and x["prompt"].tolist() == prompt.tolist() for x in instances
-                ), "批次混合不同prompt不支持KV cache共享"
-
-        result = {
+        return {
             "input_ids": input_ids,
             "labels": labels,
             "attention_mask": input_ids.ne(self.tokenizer.pad_token_id),
         }
-        if prompt is not None:
-            result["prompt"] = prompt
-        return result
 
 
 class DataProcessor:
@@ -192,7 +179,6 @@ class DataProcessor:
         return {
             "input_ids": input_ids,
             "labels": labels,
-            "prompt": prompt_tokens if self.config.share_kv_cache else None,
         }
 
     def _filter_invalid_sequences(self, dataset: Dataset) -> Dataset:
