@@ -18,7 +18,7 @@ echo "使用 Python 版本: $CP_VERSION"
 WHL_FILE_DIR="/apps/dat/nlp/murphy.pei/files"
 
 # 升级 pip
-pip install --upgrade pip
+pip install --upgrade pip setuptools wheel -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
 
 # 先安装 NVIDIA CUDA 依赖库（这些库与 Python 版本无关）
 pip install ${WHL_FILE_DIR}/nvidia_cuda_nvrtc_cu11-11.8.89-py3-none-manylinux1_x86_64.whl --no-deps
@@ -33,7 +33,7 @@ pip install ${WHL_FILE_DIR}/nvidia_nccl_cu11-2.21.5-py3-none-manylinux2014_x86_6
 pip install ${WHL_FILE_DIR}/nvidia_cudnn_cu11-9.0.0.312-py3-none-manylinux2014_x86_64.whl --no-deps
 
 # 安装 Triton 编译器后端
-pip install ${WHL_FILE_DIR}/triton-3.2.0-${CP_VERSION}-${CP_VERSION}-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/triton-3.3.0-${CP_VERSION}-${CP_VERSION}-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
 
 # 安装 PyTorch 核心
 pip install ${WHL_FILE_DIR}/torch-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
