@@ -36,11 +36,11 @@ pip install ${WHL_FILE_DIR}/nvidia_cudnn_cu11-9.0.0.312-py3-none-manylinux2014_x
 pip install ${WHL_FILE_DIR}/triton-3.3.0-${CP_VERSION}-${CP_VERSION}-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
 
 # 安装 PyTorch 核心
-pip install ${WHL_FILE_DIR}/torch-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torch-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-manylinux_2_28_x86_64.whl --no-deps
 
 # 安装 PyTorch 配套库 (torch 2.7.1 对应版本)
-pip install ${WHL_FILE_DIR}/torchvision-0.22.1+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
-pip install ${WHL_FILE_DIR}/torchaudio-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torchvision-0.22.1+cu118-${CP_VERSION}-${CP_VERSION}-manylinux_2_28_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torchaudio-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-manylinux_2_28_x86_64.whl --no-deps
 
 # 确保编译工具已安装
 pip install setuptools wheel ninja packaging -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
