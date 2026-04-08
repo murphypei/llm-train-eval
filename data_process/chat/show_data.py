@@ -9,7 +9,6 @@
 import json
 import argparse
 from pathlib import Path
-from datetime import datetime
 
 
 def find_latest_data_file(output_dir: Path) -> Path | None:
@@ -87,25 +86,25 @@ def show_conversation(record: dict, index: int):
 
     # 用户画像
     persona = record.get("persona", {})
-    print(f"用户: {persona.get('name', 'N/A')} ({persona.get('age', 'N/A')}岁, {persona.get('occupation', 'N/A')}, {persona.get('city', 'N/A')})")
+    user_info = f"{persona.get('name', 'N/A')} ({persona.get('age', 'N/A')}岁, {persona.get('occupation', 'N/A')})"
+    print(f"用户: {user_info}")
     print("-" * 80)
 
-    # 完整对话内容
+    # 完整对话内容 - QA 分组展示
     messages = record.get("messages", [])
     turn = 1
     for i in range(0, len(messages), 2):
         user_msg = messages[i]["content"] if i < len(messages) else ""
         assistant_msg = messages[i + 1]["content"] if i + 1 < len(messages) else ""
 
-        print(f"\n🙋 第{turn}轮 - 用户:")
+        print(f"\n-------------------- 第{turn}轮 --------------------")
+        print("[USER]")
         print(user_msg)
-
-        print(f"\n🤖 第{turn}轮 - AI小唯:")
+        print()
+        print("[ASSISTANT]")
         print(assistant_msg)
 
         turn += 1
-
-    print("\n" + "=" * 80)
     print()
 
 
@@ -125,7 +124,7 @@ def main():
         data_file = find_latest_data_file(output_dir)
 
     if not data_file or not data_file.exists():
-        print(f"错误: 未找到数据文件")
+        print("错误: 未找到数据文件")
         print(f"请确保 {args.output_dir}/ 目录下有 .jsonl 文件，或使用 --file 指定")
         return
 
