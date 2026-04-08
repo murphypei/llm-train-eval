@@ -58,11 +58,12 @@ echo "=== 开始从源码编译 CUDA 扩展 ==="
 # 1. 安装 causal-conv1d (Qwen3.5 依赖)
 if [ -f "${WHL_FILE_DIR}/causal-conv1d.zip" ]; then
     echo "编译安装 causal-conv1d..."
-    cd /tmp
+    pushd /tmp
     unzip -o ${WHL_FILE_DIR}/causal-conv1d.zip -d /tmp/
-    cd /tmp/causal-conv1d*
+    pushd /tmp/causal-conv1d*
     pip install . --no-deps --no-build-isolation
-    cd -
+    popd
+    popd
 fi
 
 # 2. 安装 Flash Attention 2.8.3 (CUDA 12 版本)
@@ -72,17 +73,17 @@ pip install ${WHL_FILE_DIR}/flash_attn-2.8.3+cu12torch2.7cxx11abiFALSE-${CP_VERS
 # 3. 安装 flash-linear-attention >=0.4.2 (Qwen3.5 必需)
 if [ -f "${WHL_FILE_DIR}/flash-linear-attention-0.4.2.zip" ]; then
     echo "编译安装 flash-linear-attention 0.4.2..."
-    cd /tmp
+    pushd /tmp
     unzip -o ${WHL_FILE_DIR}/flash-linear-attention-0.4.2.zip -d /tmp/
-    cd /tmp/flash-linear-attention-0.4.2
+    pushd /tmp/flash-linear-attention-0.4.2
     pip install . --no-deps --no-build-isolation
-    cd -
+    popd
+    popd
 fi
 
 echo "=== CUDA 扩展编译完成 ==="
 
 # 安装其他依赖（使用清华镜像源）
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 pip install -r ${SCRIPT_DIR}/requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
 
 # 安装 transformers_stream_generator
