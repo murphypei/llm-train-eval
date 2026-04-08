@@ -45,6 +45,14 @@ pip install ${WHL_FILE_DIR}/torchaudio-2.6.0+cu118-${CP_VERSION}-${CP_VERSION}-l
 # 最后安装 Flash Attention
 pip install ${WHL_FILE_DIR}/flash_attn-2.7.2.post1+cu11torch2.6cxx11abiFALSE-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
+# 从源码编译安装 flash-linear-attention (支持 Qwen3.5 线性注意力)
+echo "从源码编译安装 flash-linear-attention..."
+cd ${WHL_FILE_DIR}
+unzip -o flash-linear-attention-0.4.1.zip -d /tmp/
+cd /tmp/flash-linear-attention-0.4.1
+pip install . --no-deps --no-build-isolation
+cd -
+
 # 安装其他依赖（使用清华镜像源）
 pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
 
