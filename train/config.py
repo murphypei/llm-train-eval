@@ -67,6 +67,12 @@ class DataConfig:
     output_dir: str = field(default="./outputs")
     preprocessing_num_workers: int = field(default=16)
 
+    # 多轮对话训练配置
+    multi_turn_training: bool = field(
+        default=False,
+        metadata={"help": "是否启用多轮对话训练。启用时所有assistant回复都参与loss计算，否则只训练最后一条"}
+    )
+
 
 @dataclass
 class TrainingConfig:

@@ -59,7 +59,11 @@ class Qwen3Template(PromptTemplate):
             user_prompt = f"{instruction}\n{input_text}"
         else:
             user_prompt = instruction
-        return f"<|im_start|>system\n{system_prompt}<|im_end|>\n<|im_start|>user\n{user_prompt}<|im_end|>\n<|im_start|>assistant\n"
+        return (
+            f"<|im_start|>system\n{system_prompt}<|im_end|>\n"
+            f"<|im_start|>user\n{user_prompt}<|im_end|>\n"
+            f"<|im_start|>assistant\n"
+        )
 
     def format_conversation(self, messages: List[Dict[str, str]]) -> str:
         result = ""
@@ -128,29 +132,40 @@ class DataProcessor:
         """基于配置生成可读缓存目录"""
         data_name = os.path.basename(data_path).split(".")[0]
         # 使用可读的参数组合 + 短hash确保唯一性
-        param_str = f"{self.model_config.sft_type}_len{self.model_config.max_length}"
+        multi_turn_flag = "mt" if self.config.multi_turn_training else "st"
+        param_str = f"{self.model_config.sft_type}_len{self.model_config.max_length}_{multi_turn_flag}"
         desc_hash = hashlib.md5(param_str.encode("utf-8")).hexdigest()[:8]
-        cache_dir = os.path.join(self.config.cache_dir, f"{data_name}_{param_str}_{desc_hash}")
+        cache_dir = os.path.join(
+            self.config.cache_dir, f"{data_name}_{param_str}_{desc_hash}"
+        )
         return cache_dir
 
     def _tokenize_example(self, example: Dict[str, Any]) -> Dict[str, Any]:
         """对单个样本进行分词"""
+        max_length = self.model_config.max_length
+
         # 处理不同数据格式
         if "messages" in example:
             # 对话格式
-            prompt_text = self.template.format_conversation(example["messages"])
-            output_text = ""
-            # 找到最后一条助手消息
-            for msg in reversed(example["messages"]):
-                if msg.get("role") == "assistant":
-                    output_text = msg.get("content", "")
-                    break
+            if self.config.multi_turn_training:
+                # 多轮训练模式：所有assistant回复都参与训练
+                return self._tokenize_multi_turn(example["messages"], max_length)
+            else:
+                # 单轮训练模式（默认）：只训练最后一条assistant回复
+                prompt_text = self.template.format_conversation(example["messages"])
+                output_text = ""
+                for msg in reversed(example["messages"]):
+                    if msg.get("role") == "assistant":
+                        output_text = msg.get("content", "")
+                        break
+                return self._build_tokenized_output(prompt_text, output_text)
         elif "instruction" in example:
             # 指令格式
             instruction = example.get("instruction", "")
             input_text = example.get("input", "")
             output_text = example.get("output", "")
             prompt_text = self.template.format_instruction(instruction, input_text)
+            return self._build_tokenized_output(prompt_text, output_text)
         elif "text" in example:
             # 原始文本格式 - 假设已格式化
             full_text = example["text"]
@@ -163,23 +178,143 @@ class DataProcessor:
                 # 无法确定结构，按原样使用
                 prompt_text = ""
                 output_text = full_text
+            return self._build_tokenized_output(prompt_text, output_text)
         else:
             # 简单的input-output格式
             prompt_text = example.get("input", "")
             output_text = example.get("output", "")
+            return self._build_tokenized_output(prompt_text, output_text)
 
-        # 分词
+    def _build_tokenized_output(self, prompt_text: str, output_text: str) -> Dict[str, Any]:
+        """构建分词后的输出"""
         prompt_tokens = self.tokenizer.encode(prompt_text, add_special_tokens=False)
         output_tokens = self.tokenizer.encode(output_text, add_special_tokens=False)
 
-        # 构建input_ids和labels
         input_ids = prompt_tokens + output_tokens + [self.tokenizer.eos_token_id]
         labels = [IGNORE_INDEX] * len(prompt_tokens) + output_tokens + [self.tokenizer.eos_token_id]
 
-        return {
-            "input_ids": input_ids,
-            "labels": labels,
-        }
+        return {"input_ids": input_ids, "labels": labels}
+
+    def _tokenize_multi_turn(self, messages: List[Dict[str, str]], max_length: int) -> Dict[str, Any]:
+        """多轮对话分词：保留最近N轮，所有assistant回复都参与训练"""
+        # 分离system prompt和其他消息
+        system_msg = None
+        chat_messages = []
+        for msg in messages:
+            if msg.get("role") == "system":
+                system_msg = msg
+            else:
+                chat_messages.append(msg)
+
+        # 从后往前构建，保留最近的有效轮次
+        # 按 (user, assistant) 对分组
+        turns = []
+        current_turn = {}
+        for msg in reversed(chat_messages):
+            role = msg.get("role")
+            content = msg.get("content", "")
+            if role == "assistant":
+                current_turn = {"assistant": content, "user": None}
+            elif role == "user":
+                if "assistant" in current_turn:
+                    current_turn["user"] = content
+                    turns.insert(0, current_turn)
+                    current_turn = {}
+                else:
+                    # 孤立的user消息（开头），需要保留但可能不完整
+                    current_turn["user"] = content
+                    turns.insert(0, current_turn)
+                    current_turn = {}
+
+        # 从前往后累加长度，找到能放下的轮次
+        # system prompt
+        system_text = ""
+        if system_msg:
+            if isinstance(self.template, Qwen3Template):
+                content = system_msg.get("content", "")
+                system_text = f"<|im_start|>system\n{content}<|im_end|>\n"
+            else:
+                system_text = f"{system_msg.get('content', '')}\n"
+
+        # 尝试包含所有轮次
+        selected_turns = []
+        current_length = len(self.tokenizer.encode(system_text, add_special_tokens=False))
+        current_length += 1  # eos_token
+
+        for turn in reversed(turns):
+            user_content = turn.get("user", "")
+            assistant_content = turn.get("assistant", "")
+
+            # 格式化这一轮
+            if isinstance(self.template, Qwen3Template):
+                turn_text = (
+                    f"<|im_start|>user\n{user_content}<|im_end|>\n"
+                    f"<|im_start|>assistant\n{assistant_content}<|im_end|>\n"
+                )
+            else:  # DeepseekTemplate
+                turn_text = f"<|User|>{user_content}<|Assistant|>{assistant_content}</s>"
+
+            turn_tokens = self.tokenizer.encode(turn_text, add_special_tokens=False)
+            turn_length = len(turn_tokens)
+
+            if current_length + turn_length <= max_length:
+                selected_turns.insert(0, turn)
+                current_length += turn_length
+            else:
+                break
+
+        # 构建最终的input_ids和labels
+        input_ids = []
+        labels = []
+
+        # System prompt（不参与loss）
+        if system_msg:
+            sys_tokens = self.tokenizer.encode(system_text, add_special_tokens=False)
+            input_ids.extend(sys_tokens)
+            labels.extend([IGNORE_INDEX] * len(sys_tokens))
+
+        # 处理选中的轮次
+        for turn in selected_turns:
+            user_content = turn.get("user", "")
+            assistant_content = turn.get("assistant", "")
+
+            if isinstance(self.template, Qwen3Template):
+                # User部分（不参与loss）
+                user_text = (
+                    f"<|im_start|>user\n{user_content}<|im_end|>\n"
+                    f"<|im_start|>assistant\n"
+                )
+                user_tokens = self.tokenizer.encode(user_text, add_special_tokens=False)
+                input_ids.extend(user_tokens)
+                labels.extend([IGNORE_INDEX] * len(user_tokens))
+
+                # Assistant部分（参与loss）
+                if assistant_content:
+                    assistant_text = f"{assistant_content}<|im_end|>\n"
+                    assistant_tokens = self.tokenizer.encode(assistant_text, add_special_tokens=False)
+                    input_ids.extend(assistant_tokens)
+                    labels.extend(assistant_tokens)
+            else:  # DeepseekTemplate
+                # User部分（不参与loss）
+                user_text = f"<|User|>{user_content}<|Assistant|>"
+                user_tokens = self.tokenizer.encode(user_text, add_special_tokens=False)
+                input_ids.extend(user_tokens)
+                labels.extend([IGNORE_INDEX] * len(user_tokens))
+
+                # Assistant部分（参与loss）
+                if assistant_content:
+                    assistant_tokens = self.tokenizer.encode(assistant_content, add_special_tokens=False)
+                    assistant_end = self.tokenizer.encode("</s>", add_special_tokens=False)
+                    input_ids.extend(assistant_tokens)
+                    input_ids.extend(assistant_end)
+                    labels.extend(assistant_tokens)
+                    labels.extend(assistant_end)
+
+        # 添加EOS
+        input_ids.append(self.tokenizer.eos_token_id)
+        labels.append(self.tokenizer.eos_token_id)
+
+        return {"input_ids": input_ids, "labels": labels}
 
     def _filter_invalid_sequences(self, dataset: Dataset) -> Dataset:
         """过滤无效序列（空output、全为IGNORE_INDEX的labels等会导致NaN的数据）"""
@@ -189,7 +324,7 @@ class DataProcessor:
             if len(example["input_ids"]) == 0:
                 return False
             labels = example["labels"]
-            if all(l == IGNORE_INDEX for l in labels):
+            if all(label == IGNORE_INDEX for label in labels):
                 return False
             return True
 
