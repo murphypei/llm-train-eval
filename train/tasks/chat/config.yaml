@@ -46,7 +46,7 @@ data:
   eval_path: null
 
   cache_dir: "/home/llms/.cache/data_cache"
-  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat/output/qwen3-32b-lora32-20260404"
+  output_dir: "/home/llms/code/llm-train-eval/train/tasks/chat/output/qwen3-0.6b"
   preprocessing_num_workers: 4
 
   concat_to_max_length: false

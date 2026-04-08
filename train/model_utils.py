@@ -14,8 +14,31 @@ from peft import get_peft_model, prepare_model_for_kbit_training
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 
-def get_torch_dtype(training_config: TrainingConfig) -> torch.dtype:
-    """根据训练配置获取 torch dtype"""
+def get_torch_dtype(training_config: TrainingConfig | str) -> torch.dtype:
+    """根据训练配置或字符串获取 torch dtype
+
+    Args:
+        training_config: TrainingConfig对象或dtype字符串 ("bf16", "fp16", "float32"等)
+
+    Returns:
+        torch.dtype
+    """
+    dtype_map = {
+        "bf16": torch.bfloat16,
+        "bfloat16": torch.bfloat16,
+        "fp16": torch.float16,
+        "float16": torch.float16,
+        "fp32": torch.float32,
+        "float32": torch.float32,
+    }
+
+    if isinstance(training_config, str):
+        dtype_str = training_config.lower()
+        if dtype_str not in dtype_map:
+            raise ValueError(f"不支持的dtype字符串: {training_config}，支持: {list(dtype_map.keys())}")
+        return dtype_map[dtype_str]
+
+    # TrainingConfig对象
     if training_config.bf16:
         return torch.bfloat16
     elif training_config.fp16:
@@ -106,121 +129,83 @@ def get_quantization_config(lora_config: LoraConfig) -> BitsAndBytesConfig | Non
     return bnb_config
 
 
-class ModelHandler:
-    """模型处理器基类"""
+def load_tokenizer(model_path: str, use_fast: bool = True):
+    """加载分词器
 
-    def __init__(self, model_config: ModelConfig, lora_config: LoraConfig | None = None):
-        self.config = model_config
-        self.lora_config = lora_config or LoraConfig()
+    Args:
+        model_path: 模型路径
+        use_fast: 是否使用fast tokenizer
 
-    def load_tokenizer(self, model_path: str):
-        raise NotImplementedError
-
-    def load_model(self, model_path: str, training_config: TrainingConfig, use_deepspeed: bool = False):
-        raise NotImplementedError
-
-
-class GenericHandler(ModelHandler):
-    """通用模型处理器 - 支持 DeepSeek、Qwen3 等 AutoModelForCausalLM 模型"""
-
-    def load_tokenizer(self, model_path: str):
-        try:
-            return AutoTokenizer.from_pretrained(
-                model_path,
-                trust_remote_code=True,
-                use_fast=True,
-            )
-        except Exception as e:
+    Returns:
+        PreTrainedTokenizer
+    """
+    try:
+        return AutoTokenizer.from_pretrained(
+            model_path,
+            trust_remote_code=True,
+            use_fast=use_fast,
+        )
+    except Exception as e:
+        if use_fast:
             logging.warning(f"FastTokenizer loading failed: {e}, falling back to slow tokenizer")
-            return AutoTokenizer.from_pretrained(
-                model_path,
-                trust_remote_code=True,
-                use_fast=False,
-            )
+            return load_tokenizer(model_path, use_fast=False)
+        raise
 
-    def load_model(self, model_path: str, training_config: TrainingConfig, use_deepspeed: bool = False):
-        bnb_config = get_quantization_config(self.lora_config)
-        use_qlora = bnb_config is not None
 
-        # 构建基础 load_kwargs
-        if use_qlora:
-            load_kwargs = {
-                "quantization_config": bnb_config,
-                "trust_remote_code": True,
-                "device_map": "auto",
-            }
-            logging.info("使用 QLoRA 量化加载模型 (device_map=auto)")
+def load_model(
+    model_path: str,
+    model_config: ModelConfig,
+    training_config: TrainingConfig,
+    lora_config: LoraConfig | None = None,
+    use_deepspeed: bool = False,
+):
+    """加载模型
+
+    Args:
+        model_path: 模型路径
+        model_config: 模型配置
+        training_config: 训练配置
+        lora_config: LoRA配置（可选）
+        use_deepspeed: 是否使用DeepSpeed
+
+    Returns:
+        加载的模型
+    """
+    lora_config = lora_config or LoraConfig()
+    bnb_config = get_quantization_config(lora_config)
+    use_qlora = bnb_config is not None
+
+    # 构建基础 load_kwargs
+    if use_qlora:
+        load_kwargs = {
+            "quantization_config": bnb_config,
+            "trust_remote_code": True,
+            "device_map": "auto",
+        }
+        logging.info("使用 QLoRA 量化加载模型 (device_map=auto)")
+    else:
+        dtype = get_torch_dtype(training_config)
+        load_kwargs = {
+            "torch_dtype": dtype,
+            "trust_remote_code": True,
+        }
+        # DeepSpeed 训练时不设置 device_map，让 ZeRO 自动分片
+        if use_deepspeed:
+            logging.info(f"DeepSpeed + LoRA: 模型加载到 CPU，dtype={dtype}，由 ZeRO 自动分片")
         else:
-            dtype = get_torch_dtype(training_config)
-            load_kwargs = {
-                "torch_dtype": dtype,
-                "trust_remote_code": True,
-            }
-            # DeepSpeed 训练时不设置 device_map，让 ZeRO 自动分片
-            if use_deepspeed:
-                logging.info(f"DeepSpeed + LoRA: 模型加载到 CPU，dtype={dtype}，由 ZeRO 自动分片")
-            else:
-                load_kwargs["device_map"] = "auto"
-                logging.info(f"使用 dtype={dtype} 加载模型 (device_map=auto)")
+            load_kwargs["device_map"] = "auto"
+            logging.info(f"使用 dtype={dtype} 加载模型 (device_map=auto)")
 
-        if self.config.use_flash_attention:
-            load_kwargs["attn_implementation"] = "flash_attention_2"
+    if model_config.use_flash_attention:
+        load_kwargs["attn_implementation"] = "flash_attention_2"
 
-        model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
-        model = apply_lora(model, self.lora_config)
+    model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
+    model = apply_lora(model, lora_config)
 
-        if self.config.gradient_checkpointing:
-            model.gradient_checkpointing_enable()
+    if model_config.gradient_checkpointing:
+        model.gradient_checkpointing_enable()
 
-        return model
-
-
-class AutoModelHandler:
-    """基于模型类型自动选择处理器"""
-
-    HANDLERS = {
-        "deepseek": GenericHandler,
-        "qwen3": GenericHandler,
-    }
-
-    @classmethod
-    def detect_model_type(cls, model_path: str) -> str:
-        """从config.json检测模型类型"""
-        config_path = os.path.join(model_path, "config.json")
-        if not os.path.exists(config_path):
-            raise ValueError(f"在{model_path}中找不到config.json")
-
-        with open(config_path, "r") as f:
-            config = json.load(f)
-
-        model_type = config.get("model_type", "").lower()
-        model_name = config.get("_name_or_path", "").lower()
-        logging.info(f"detect model type {model_type}, model name: {model_name}")
-
-        # 基于模型名的特殊处理
-        if "deepseek" in model_name or "deepseek" in model_type:
-            logging.info("use deepseek model handler")
-            return "deepseek"
-        elif "qwen3" in model_name or "qwen3" in model_type:
-            logging.info("use qwen3 model handler")
-            return "qwen3"
-
-        # 默认使用qwen3
-        logging.warning(f"未知模型类型'{model_type}'，使用Qwen3处理器")
-        return "qwen3"
-
-    @classmethod
-    def get_handler(cls, model_path: str, config: ModelConfig, lora_config: LoraConfig | None = None) -> ModelHandler:
-        """获取模型的合适处理器"""
-        model_type = cls.detect_model_type(model_path)
-        handler_class = cls.HANDLERS.get(model_type)
-
-        if handler_class is None:
-            logging.warning(f"未找到'{model_type}'的处理器，使用通用处理器")
-            handler_class = GenericHandler
-
-        logging.info(f"get model handler: {handler_class.__name__}")
-        return handler_class(config, lora_config)
+    return model
 
 
 def load_deepspeed_config(config_path: str) -> Dict[str, Any]:

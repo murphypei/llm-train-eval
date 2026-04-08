@@ -138,18 +138,12 @@ class DataProcessor:
         self.template = TEMPLATES.get(model_config.sft_type, Qwen3Template)()
 
     def _get_cache_dir(self, data_path: str) -> str:
-        """基于配置hash生成缓存目录"""
-        desc = f"""Supervised Dataset
-
-Data file: {data_path}
-SFT type: {self.model_config.sft_type}
-Max length: {self.model_config.max_length}
-Concat to max length: {self.config.concat_to_max_length}
-Share KV cache: {self.config.share_kv_cache}
-"""
-        desc_hash = hashlib.md5(desc.encode("utf-8")).hexdigest()
+        """基于配置生成可读缓存目录"""
         data_name = os.path.basename(data_path).split(".")[0]
-        cache_dir = os.path.join(self.config.cache_dir, data_name, desc_hash)
+        # 使用可读的参数组合 + 短hash确保唯一性
+        param_str = f"{self.model_config.sft_type}_len{self.model_config.max_length}"
+        desc_hash = hashlib.md5(param_str.encode("utf-8")).hexdigest()[:8]
+        cache_dir = os.path.join(self.config.cache_dir, f"{data_name}_{param_str}_{desc_hash}")
         return cache_dir
 
     def _tokenize_example(self, example: Dict[str, Any]) -> Dict[str, Any]:

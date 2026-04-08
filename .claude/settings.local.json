@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wc:*)",
+      "Bash(cloc:*)",
+      "Bash(find /Users/murphy01.pei/workspace/code/llm-train-eval/train -name \"*.py\" -exec wc -l {} +)",
+      "Bash(find /Users/murphy01.pei/workspace/code/llm-train-eval/train -name \"*.yaml\" -exec wc -l {} +)",
+      "Bash(find /Users/murphy01.pei/workspace/code/llm-train-eval/train -name \"*.json\" -exec wc -l {} +)",
+      "Bash(python -c \"from config import TrainConfig; from model_utils import load_model, load_tokenizer, get_torch_dtype; from data_utils import DataProcessor; print\\(''✅ 所有导入成功''\\)\")",
+      "Bash(python3 -c \"from config import TrainConfig; from model_utils import load_model, load_tokenizer, get_torch_dtype; from data_utils import DataProcessor; print\\(''✅ 所有导入成功''\\)\")",
+      "Bash(python3 -m py_compile model_utils.py config.py data_utils.py train.py merge_lora.py)"
+    ]
+  }
+}

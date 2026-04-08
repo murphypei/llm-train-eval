@@ -15,8 +15,9 @@ import os
 import sys
 
 import torch
+from model_utils import get_torch_dtype, load_tokenizer
 from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM
 
 logging.basicConfig(
     level=logging.INFO,
@@ -61,16 +62,6 @@ def parse_args():
     return parser.parse_args()
 
 
-def get_torch_dtype(dtype_str: str) -> torch.dtype:
-    """获取 torch dtype"""
-    dtype_map = {
-        "float32": torch.float32,
-        "float16": torch.float16,
-        "bfloat16": torch.bfloat16,
-    }
-    return dtype_map[dtype_str]
-
-
 def main():
     args = parse_args()
 
@@ -105,16 +96,10 @@ def main():
     # 加载分词器
     logging.info("加载分词器...")
     try:
-        tokenizer = AutoTokenizer.from_pretrained(
-            args.lora_model,
-            trust_remote_code=True,
-        )
+        tokenizer = load_tokenizer(args.lora_model)
     except Exception:
         # 如果 LoRA 目录没有分词器，从基础模型加载
-        tokenizer = AutoTokenizer.from_pretrained(
-            args.base_model,
-            trust_remote_code=True,
-        )
+        tokenizer = load_tokenizer(args.base_model)
 
     # 加载基础模型
     logging.info("加载基础模型...")

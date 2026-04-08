@@ -21,7 +21,7 @@ from datetime import datetime
 
 from config import TrainConfig
 from data_utils import DataProcessor
-from model_utils import AutoModelHandler, generate_deepspeed_config
+from model_utils import generate_deepspeed_config, load_model, load_tokenizer
 from transformers import Trainer
 from transformers import TrainingArguments as HFTrainingArguments
 from transformers.trainer_callback import TrainerCallback, TrainerControl, TrainerState
@@ -100,26 +100,17 @@ class LLMTrainer:
         os.makedirs(wandb_dir, exist_ok=True)
         os.environ["WANDB_DIR"] = wandb_dir
 
-        wb = self.config.logging.wandb
         use_wandb = self.config.logging.report_to in ("wandb", "all")
         os.environ["WANDB_DISABLED"] = "false" if use_wandb else "true"
 
-        if use_wandb:
-            for key in ("project", "entity", "run_name", "base_url", "api_key"):
-                value = getattr(wb, key)
-                if value:
-                    env_key = f"WANDB_{key.upper()}"
-                    os.environ[env_key] = value
+        # 环境变量已在 config.apply_env_overrides() 中统一设置
 
     def _load_model_and_tokenizer(self):
         """加载模型和分词器"""
         logging.info(f"从{self.config.model.name_or_path}加载模型")
 
-        # 获取合适的处理器，传递 LoRA 配置
-        handler = AutoModelHandler.get_handler(self.config.model.name_or_path, self.config.model, self.config.lora)
-
         # 加载分词器
-        self.tokenizer = handler.load_tokenizer(self.config.model.name_or_path)
+        self.tokenizer = load_tokenizer(self.config.model.name_or_path)
 
         # 设置分词器最大长度
         self.tokenizer.model_max_length = self.config.model.max_length
@@ -128,9 +119,15 @@ class LLMTrainer:
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
-        # 加载模型（handler 内部已处理梯度检查点）
+        # 加载模型
         use_deepspeed = self.config.deepspeed.enabled
-        self.model = handler.load_model(self.config.model.name_or_path, self.config.training, use_deepspeed)
+        self.model = load_model(
+            self.config.model.name_or_path,
+            self.config.model,
+            self.config.training,
+            self.config.lora,
+            use_deepspeed,
+        )
 
         logging.info(f"模型已加载: {self.model.__class__.__name__}")
         logging.info(f"模型参数量: {sum(p.numel() for p in self.model.parameters()) / 1e6:.2f}M")

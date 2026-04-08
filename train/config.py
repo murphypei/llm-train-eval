@@ -54,10 +54,7 @@ class ModelConfig:
 
     # 优化选项
     use_flash_attention: bool = field(default=True)
-    use_fused_rms_norm: bool = field(default=True)
     gradient_checkpointing: bool = field(default=False)
-    use_moe_parallel: bool = field(default=False)
-    use_pack_qkv_mlp: bool = field(default=False)
 
 
 @dataclass
@@ -69,11 +66,6 @@ class DataConfig:
     cache_dir: str = field(default="./data_cache")
     output_dir: str = field(default="./outputs")
     preprocessing_num_workers: int = field(default=16)
-
-    # 数据优化
-    concat_to_max_length: bool = field(default=False)
-    mix_up_epochs: bool = field(default=False)
-    share_kv_cache: bool = field(default=False)
 
 
 @dataclass
@@ -248,10 +240,24 @@ class TrainConfig:
         return asdict(self)
 
     def apply_env_overrides(self):
-        """应用环境变量覆盖（在resolve_paths之后调用）"""
+        """应用环境变量覆盖（在resolve_paths之后调用）
+
+        支持的环境变量:
+        - BASE_MODEL_PATH: 覆盖模型路径
+        - TRAIN_DATASET_PATH: 覆盖训练数据路径
+        - EVAL_DATASET_PATH: 覆盖评估数据路径
+        - DATA_CACHE_DIR: 覆盖缓存目录
+        - DATA_OUTPUT_DIR: 覆盖输出目录
+        - WANDB_PROJECT_NAME: 覆盖WandB项目名称
+        - WANDB_RUN_NAME: 覆盖WandB运行名称
+        - WANDB_ENTITY: 覆盖WandB实体/团队
+        - WANDB_BASE_URL: 覆盖WandB服务器地址
+        - WANDB_API_KEY: 覆盖WandB API密钥
+        """
         core_mappings = {
             "BASE_MODEL_PATH": (self.model, "name_or_path"),
             "TRAIN_DATASET_PATH": (self.data, "train_path"),
+            "EVAL_DATASET_PATH": (self.data, "eval_path"),
             "DATA_CACHE_DIR": (self.data, "cache_dir"),
             "DATA_OUTPUT_DIR": (self.data, "output_dir"),
         }
@@ -261,13 +267,19 @@ class TrainConfig:
                 setattr(obj, attr, value)
                 logging.info(f"应用环境变量覆盖: {attr} = {value}")
 
-        if "WANDB_PROJECT_NAME" in os.environ:
-            self.logging.wandb.project = os.environ["WANDB_PROJECT_NAME"]
-            logging.info(f"应用WandB环境变量: project = {self.logging.wandb.project}")
-
-        if "WANDB_RUN_NAME" in os.environ:
-            self.logging.wandb.run_name = os.environ["WANDB_RUN_NAME"]
-            logging.info(f"应用WandB环境变量: run_name = {self.logging.wandb.run_name}")
+        # WandB 配置
+        wandb_mappings = {
+            "WANDB_PROJECT_NAME": "project",
+            "WANDB_RUN_NAME": "run_name",
+            "WANDB_ENTITY": "entity",
+            "WANDB_BASE_URL": "base_url",
+            "WANDB_API_KEY": "api_key",
+        }
+        for env_var, attr in wandb_mappings.items():
+            if env_var in os.environ:
+                value = os.environ[env_var]
+                setattr(self.logging.wandb, attr, value)
+                logging.info(f"应用WandB环境变量: {attr} = {value}")
 
     def get_logs_dir(self) -> str:
         """获取日志目录路径"""
