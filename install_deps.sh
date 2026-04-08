@@ -61,9 +61,9 @@ if [ -f "${WHL_FILE_DIR}/causal-conv1d.zip" ]; then
     cd -
 fi
 
-# 2. 安装 Flash Attention 2.8.3 (与 torch 2.7.1 兼容)
+# 2. 安装 Flash Attention 2.8.3 (CUDA 12 版本)
 echo "安装 flash-attn 2.8.3..."
-pip install ${WHL_FILE_DIR}/flash_attn-2.8.3+cu11torch2.7cxx11abiFALSE-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/flash_attn-2.8.3+cu12torch2.7cxx11abiFALSE-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
 # 3. 安装 flash-linear-attention >=0.4.2 (Qwen3.5 必需)
 if [ -f "${WHL_FILE_DIR}/flash-linear-attention-0.4.2.zip" ]; then
