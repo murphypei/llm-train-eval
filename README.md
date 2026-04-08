@@ -1,92 +1,134 @@
-# llm-train-eval
+# LLM 训练与评测框架
 
+基于 Transformers + DeepSpeed 的大模型微调与评测框架，支持 Qwen3 和 DeepSeek 模型。
 
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+## 项目结构
 
 ```
-cd existing_repo
-git remote add origin http://gitlab.tools.vipshop.com/murphy01.pei/llm-train-eval.git
-git branch -M master
-git push -uf origin master
+llm-train-eval/
+├── train/                  # 训练模块
+│   ├── train.py            # 训练入口
+│   ├── config.py           # 配置管理
+│   ├── model_utils.py      # 模型加载
+│   ├── data_utils.py       # 数据处理
+│   ├── merge_lora.py       # LoRA 权重合并
+│   └── tasks/              # 训练任务配置
+│
+├── evaluate/               # 评测模块
+│   └── ...
+│
+├── run_train.sh            # 训练启动脚本
+├── run_eval.sh             # 评测启动脚本
+├── install_deps.sh         # 依赖安装脚本
+└── requirements.txt        # 依赖版本
 ```
 
-## Integrate with your tools
+## 快速开始
 
-- [ ] [Set up project integrations](http://gitlab.tools.vipshop.com/murphy01.pei/llm-train-eval/-/settings/integrations)
+### 1. 安装依赖
 
-## Collaborate with your team
+```bash
+bash install_deps.sh
+```
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Automatically merge when pipeline succeeds](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+或手动安装：
 
-## Test and Deploy
+```bash
+pip install -r requirements.txt
+```
 
-Use the built-in continuous integration in GitLab.
+**注意**：训练环境为离线环境，依赖通过 `install_deps.sh` 从本地 whl 文件安装。
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing(SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+### 2. 启动训练
 
-***
+```bash
+# 使用所有可用 GPU
+./run_train.sh --task chat
 
-# Editing this README
+# 指定 GPU
+./run_train.sh --task chat --devices 0,1
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!).  Thank you to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# AI 平台模式
+./run_train.sh --task chat --platform ai
+```
 
-## Suggestions for a good README
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### 3. 合并 LoRA 权重
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+python train/merge_lora.py \
+    --base_model /path/to/base_model \
+    --lora_model /path/to/lora \
+    --output /path/to/output
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+### 4. 模型评测
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```bash
+./run_eval.sh --task <task_name>
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## 训练配置
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+配置文件位于 `train/tasks/<task_name>/config.yaml`：
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```yaml
+# 模型配置
+model:
+  name_or_path: "/path/to/model"     # 模型路径
+  sft_type: "qwen3"                   # 模板类型: qwen3 / deepseek
+  max_length: 4096                    # 最大序列长度
+  optimization:
+    use_flash_attention: true         # Flash Attention 加速
+    gradient_checkpointing: false     # 梯度检查点
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+# 数据配置
+data:
+  train_path: "/path/to/train.json"   # 训练数据
+  eval_path: "/path/to/eval.json"     # 评估数据 (可选)
+  cache_dir: "./data_cache"           # 预处理缓存目录
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+# 训练配置
+training:
+  num_epochs: 3                       # 训练轮数
+  per_device_batch_size: 2            # 每卡批次大小
+  gradient_accumulation_steps: 4      # 梯度累积
+  learning_rate: 2e-5                 # 学习率
+  bf16: true                          # BF16 混合精度
+  save_steps: 500                     # 保存频率
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### 数据格式
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+支持 JSON/JSONL 格式：
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```json
+{
+  "messages": [
+    {"role": "system", "content": "..."},
+    {"role": "user", "content": "..."},
+    {"role": "assistant", "content": "..."}
+  ]
+}
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## 环境约束
 
-## License
-For open source projects, say how it is licensed.
+| 组件 | 版本 |
+|------|------|
+| Python | 3.10 / 3.11 |
+| PyTorch | 2.6.0+cu118 |
+| CUDA | 11.8 |
+| Transformers | 5.3.0 |
+| DeepSpeed | 0.18.7 |
+| Flash Attention | 2.7.2 |
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+**新增依赖**：需更新 `requirements.txt` 和 `install_deps.sh`，并在本地测试验证。
+
+## 详细文档
+
+- [训练模块文档](train/README.md)
+- [评测模块文档](evaluate/README.md)
+
+---
+
+*最后更新：2026-04-08*

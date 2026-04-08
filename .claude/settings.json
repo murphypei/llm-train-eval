@@ -20,6 +20,9 @@
       "Bash(python train/swift_train.py --config train/tasks/chat_v1/config.yaml --dry-run)",
       "Bash(python3 train/swift_train.py --config train/tasks/chat_v1/config.yaml --dry-run)",
       "Bash(swift sft:*)"
+    ],
+    "additionalDirectories": [
+      "/Users/murphy01.pei/workspace/code/llm-train-eval/train"
     ]
   }
 }
