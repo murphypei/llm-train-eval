@@ -1,5 +1,5 @@
 #!/bin/bash
-# 离线安装脚本：PyTorch 2.6.0 + CUDA 11.8 + Flash Attention 2.7.2
+# 离线安装脚本：PyTorch 2.7.0 + CUDA 11.8 + Flash Attention 2.8.3
 # 使用方法: ./install_deps.sh [cp310|cp311]  默认为 cp311
 
 set -x
@@ -36,22 +36,46 @@ pip install ${WHL_FILE_DIR}/nvidia_cudnn_cu11-9.0.0.312-py3-none-manylinux2014_x
 pip install ${WHL_FILE_DIR}/triton-3.2.0-${CP_VERSION}-${CP_VERSION}-manylinux_2_17_x86_64.manylinux2014_x86_64.whl --no-deps
 
 # 安装 PyTorch 核心
-pip install ${WHL_FILE_DIR}/torch-2.6.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torch-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
-# 安装 PyTorch 配套库
-pip install ${WHL_FILE_DIR}/torchvision-0.21.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
-pip install ${WHL_FILE_DIR}/torchaudio-2.6.0+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+# 安装 PyTorch 配套库 (torch 2.7.1 对应版本)
+pip install ${WHL_FILE_DIR}/torchvision-0.22.1+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+pip install ${WHL_FILE_DIR}/torchaudio-2.7.1+cu118-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
 
-# 最后安装 Flash Attention
-pip install ${WHL_FILE_DIR}/flash_attn-2.7.2.post1+cu11torch2.6cxx11abiFALSE-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+# 确保编译工具已安装
+pip install setuptools wheel ninja packaging -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn
 
-# 从源码编译安装 flash-linear-attention (支持 Qwen3.5 线性注意力)
-echo "从源码编译安装 flash-linear-attention..."
-cd ${WHL_FILE_DIR}
-unzip -o flash-linear-attention-0.4.1.zip -d /tmp/
-cd /tmp/flash-linear-attention-0.4.1
-pip install . --no-deps --no-build-isolation
-cd -
+# ==========================================
+# 从源码编译安装 CUDA 扩展 (Qwen3.5 必需)
+# ==========================================
+
+echo "=== 开始从源码编译 CUDA 扩展 ==="
+
+# 1. 安装 causal-conv1d (Qwen3.5 依赖)
+if [ -f "${WHL_FILE_DIR}/causal-conv1d.zip" ]; then
+    echo "编译安装 causal-conv1d..."
+    cd /tmp
+    unzip -o ${WHL_FILE_DIR}/causal-conv1d.zip -d /tmp/
+    cd /tmp/causal-conv1d*
+    pip install . --no-deps --no-build-isolation
+    cd -
+fi
+
+# 2. 安装 Flash Attention 2.8.3 (与 torch 2.7.1 兼容)
+echo "安装 flash-attn 2.8.3..."
+pip install ${WHL_FILE_DIR}/flash_attn-2.8.3+cu11torch2.7cxx11abiFALSE-${CP_VERSION}-${CP_VERSION}-linux_x86_64.whl --no-deps
+
+# 3. 安装 flash-linear-attention >=0.4.2 (Qwen3.5 必需)
+if [ -f "${WHL_FILE_DIR}/flash-linear-attention-0.4.2.zip" ]; then
+    echo "编译安装 flash-linear-attention 0.4.2..."
+    cd /tmp
+    unzip -o ${WHL_FILE_DIR}/flash-linear-attention-0.4.2.zip -d /tmp/
+    cd /tmp/flash-linear-attention-0.4.2
+    pip install . --no-deps --no-build-isolation
+    cd -
+fi
+
+echo "=== CUDA 扩展编译完成 ==="
 
 # 安装其他依赖（使用清华镜像源）
 pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn

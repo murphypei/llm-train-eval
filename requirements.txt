@@ -1,5 +1,6 @@
 numpy==2.2.6
-transformers==5.3.0
+# Qwen3.5 推荐用 5.2.* (5.3.* 有视频训练问题)
+transformers==5.2.0
 datasets==4.7.0
 accelerate==1.13.0
 deepspeed==0.18.7
@@ -8,7 +9,12 @@ wandb==0.19.0
 pillow
 tqdm
 
-# QLoRA/LoRA 支持 (与 torch 2.6.0 + transformers 5.3.0 兼容)
-# transformers 5.3.0 要求 bitsandbytes>=0.46.1 才能使用 4-bit 量化
+# QLoRA/LoRA 支持
 peft==0.14.0
 bitsandbytes==0.46.1
+
+# Qwen3.5 依赖
+qwen_vl_utils>=0.0.14
+liger-kernel
+
+# Note: causal-conv1d 在 install_deps.sh 中从源码编译安装
