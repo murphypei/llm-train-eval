@@ -9,11 +9,17 @@ SFT训练数据生成入口
 import argparse
 import json
 import random
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+# 添加项目根目录到路径
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT))
+
 from generator import DialogueGenerator
+from utils.file_utils import load_jsonl
 
 
 def load_system_prompt() -> str:
@@ -31,20 +37,13 @@ def load_user_meta_template() -> str:
 def load_personas() -> list[dict]:
     """加载用户画像库（jsonl格式）"""
     persona_path = Path(__file__).parent / "seeds" / "user_personas.jsonl"
-    personas = []
-    with persona_path.open("r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                personas.append(json.loads(line))
-    return personas
+    return load_jsonl(persona_path)
 
 
 def load_scenarios() -> list[dict]:
-    """加载场景配置"""
-    scenario_path = Path(__file__).parent / "seeds" / "scenarios.json"
-    data = json.loads(scenario_path.read_text(encoding="utf-8"))
-    return data["scenarios"]
+    """加载场景配置（jsonl格式）"""
+    scenario_path = Path(__file__).parent / "seeds" / "scenarios.jsonl"
+    return load_jsonl(scenario_path)
 
 
 def get_scenario(scenario_id: str, scenarios: list[dict]) -> Optional[dict]:

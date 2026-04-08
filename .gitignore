@@ -8,6 +8,9 @@ output
 *.pyc
 *.jsonl
 *.json
+
+# 保留 seeds 目录下的配置文件
+!data_process/chat/seeds/*.jsonl
 *.parquet
 *.xlsx
 
