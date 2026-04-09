@@ -40,19 +40,16 @@ else
 fi
 
 # ==========================================
-# 4. 编译安装 causal-conv1d (离线)
+# 4. 安装 causal-conv1d (离线 whl)
 # ==========================================
 echo "=== 安装 causal-conv1d (离线) ==="
 
-CAUSAL_CONV1D_ZIP="${OFFLINE_DIR}/causal-conv1d-1.6.1.post4.zip"
-if [ -f "$CAUSAL_CONV1D_ZIP" ]; then
-    rm -rf /tmp/causal-conv1d
-    unzip -o "$CAUSAL_CONV1D_ZIP" -d /tmp/
-    cd /tmp/causal-conv1d*/
-    pip install . --no-deps --no-build-isolation
-    cd -
+CAUSAL_WHL="${OFFLINE_DIR}/causal_conv1d-1.6.0+cu12torch2.7cxx11abiFALSE-cp311-cp311-linux_x86_64.whl"
+if [ -f "$CAUSAL_WHL" ]; then
+    echo "安装离线 whl: $(basename $CAUSAL_WHL)"
+    pip install "$CAUSAL_WHL" --no-deps
 else
-    echo "错误: 未找到 $CAUSAL_CONV1D_ZIP"
+    echo "错误: 未找到 $CAUSAL_WHL"
     exit 1
 fi
 
