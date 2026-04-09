@@ -19,9 +19,6 @@ import sys
 import time
 from datetime import datetime
 
-# 设置 DeepSpeed 环境变量：跳过 MPI 检测，使用 NCCL
-os.environ.setdefault("DS_SKIP_MPI", "1")
-
 from config import TrainConfig
 from data_utils import DataProcessor
 from model_utils import generate_deepspeed_config, load_model, load_tokenizer

@@ -31,7 +31,8 @@
       "Bash(python3 -m py_compile data_utils.py config.py)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
-      "Bash(python3 -m py_compile generator.py main.py)"
+      "Bash(python3 -m py_compile generator.py main.py)",
+      "WebSearch"
     ],
     "additionalDirectories": [
       "/Users/murphy01.pei/workspace/code/llm-train-eval/train",
