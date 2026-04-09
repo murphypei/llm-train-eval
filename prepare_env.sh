@@ -29,7 +29,15 @@ pip install torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 -i https://pypi.t
 # 3. 安装 Flash Attention 2.8.3
 # ==========================================
 echo "=== 安装 Flash Attention 2.8.3 ==="
-pip install flash-attn==2.8.3 --no-build-isolation -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+FLASH_WHL="${OFFLINE_DIR}/flash_attn-2.8.3+cu12torch2.7cxx11abiFALSE-cp311-cp311-linux_x86_64.whl"
+if [ -f "$FLASH_WHL" ]; then
+    echo "安装离线 whl: $(basename $FLASH_WHL)"
+    pip install "$FLASH_WHL" --no-deps
+else
+    echo "从 PyPI 安装 (需要编译)..."
+    pip install flash-attn==2.8.3 --no-build-isolation -i https://pypi.tuna.tsinghua.edu.cn/simple
+fi
 
 # ==========================================
 # 4. 编译安装 causal-conv1d (离线)
