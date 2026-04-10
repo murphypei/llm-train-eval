@@ -137,4 +137,4 @@ pip freeze
 
 echo ""
 echo "✅ 安装完成！"
-# sleep 2h
+sleep 2h
