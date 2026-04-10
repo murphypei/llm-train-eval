@@ -58,6 +58,9 @@ fi
 # ==========================================
 echo "=== 安装 flash-linear-attention (离线) ==="
 
+# 先安装 einops（flash-linear-attention 的依赖）
+pip install einops -i https://pypi.tuna.tsinghua.edu.cn/simple
+
 FLA_ZIP="${OFFLINE_DIR}/flash-linear-attention-0.4.2.zip"
 if [ -f "$FLA_ZIP" ]; then
     rm -rf /tmp/flash-linear-attention
@@ -84,12 +87,11 @@ pip install trl==0.28.0 -i https://pypi.tuna.tsinghua.edu.cn/simple
 pip install qwen_vl_utils==0.0.14 -i https://pypi.tuna.tsinghua.edu.cn/simple
 pip install liger-kernel==0.7.0 -i https://pypi.tuna.tsinghua.edu.cn/simple
 
-pip install datasets==3.6.0 -i https://pypi.tuna.tsinghua.edu.cn/simple
+pip install datasets==4.8.4 -i https://pypi.tuna.tsinghua.edu.cn/simple
 pip install tokenizers==0.22.2 -i https://pypi.tuna.tsinghua.edu.cn/simple
-pip install huggingface-hub==1.8.0 -i https://pypi.tuna.tsinghua.edu.cn/simple
+pip install huggingface-hub==1.9.2 -i https://pypi.tuna.tsinghua.edu.cn/simple
 
-pip install einops==0.8.2 -i https://pypi.tuna.tsinghua.edu.cn/simple
-pip install regex==2026.2.28 -i https://pypi.tuna.tsinghua.edu.cn/simple
+pip install regex==2026.4.4 -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 # ==========================================
 # 7. 验证
@@ -125,5 +127,11 @@ print(f"GPU 可用: {torch.cuda.is_available()}")
 PYEOF
 
 echo ""
+echo "=========================================="
+echo "已安装包列表 (pip freeze):"
+echo "=========================================="
+pip freeze
+
+echo ""
 echo "✅ 安装完成！"
-sleep 2h
+# sleep 2h
