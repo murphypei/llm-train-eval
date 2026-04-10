@@ -10,7 +10,7 @@ set -x
 OFFLINE_DIR="/apps/dat/nlp/murphy.pei/files"
 
 # PyPI 镜像源
-INDEX_URL="https://mirrors.cloud.tencent.com/pypi/simple, http://pypi.vip.vip.com/simple"
+INDEX_URL="https://mirrors.cloud.tencent.com/pypi/simple"
 
 echo "=========================================="
 echo "Qwen3 训练环境安装"
@@ -20,13 +20,13 @@ echo "=========================================="
 # ==========================================
 # 1. 升级 pip
 # ==========================================
-pip install --upgrade pip setuptools wheel -i "$INDEX_URL"
+pip install --upgrade pip setuptools wheel -i $INDEX_URL
 
 # ==========================================
 # 2. 安装 PyTorch 2.7.1 (CUDA 12.6)
 # ==========================================
 echo "=== 安装 PyTorch 2.7.1 ==="
-pip install torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 -i "$INDEX_URL"
+pip install torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 -i $INDEX_URL
 
 # ==========================================
 # 3. 安装 Flash Attention 2.8.3
@@ -39,7 +39,7 @@ if [ -f "$FLASH_WHL" ]; then
     pip install "$FLASH_WHL" --no-deps
 else
     echo "从 PyPI 安装 (需要编译)..."
-    pip install flash-attn==2.8.3 --no-build-isolation -i "$INDEX_URL"
+    pip install flash-attn==2.8.3 --no-build-isolation -i $INDEX_URL
 fi
 
 # ==========================================
@@ -62,7 +62,7 @@ fi
 echo "=== 安装 flash-linear-attention (离线) ==="
 
 # 先安装 einops（flash-linear-attention 的依赖）
-pip install einops -i "$INDEX_URL"
+pip install einops -i $INDEX_URL
 
 FLA_ZIP="${OFFLINE_DIR}/flash-linear-attention-0.4.2.zip"
 if [ -f "$FLA_ZIP" ]; then
@@ -81,20 +81,20 @@ fi
 # ==========================================
 echo "=== 安装其他依赖 ==="
 
-pip install transformers==5.4.0 -i "$INDEX_URL"
-pip install deepspeed==0.18.0 -i "$INDEX_URL"
-pip install accelerate==1.13.0 -i "$INDEX_URL"
-pip install peft==0.18.1 -i "$INDEX_URL"
-pip install trl==0.28.0 -i "$INDEX_URL"
+pip install transformers==5.4.0 -i $INDEX_URL
+pip install deepspeed==0.18.0 -i $INDEX_URL
+pip install accelerate==1.13.0 -i $INDEX_URL
+pip install peft==0.18.1 -i $INDEX_URL
+pip install trl==0.28.0 -i $INDEX_URL
 
-pip install qwen_vl_utils==0.0.14 -i "$INDEX_URL"
-pip install liger-kernel==0.7.0 -i "$INDEX_URL"
+pip install qwen_vl_utils==0.0.14 -i $INDEX_URL
+pip install liger-kernel==0.7.0 -i $INDEX_URL
 
-pip install datasets==4.8.4 -i "$INDEX_URL"
-pip install tokenizers==0.22.2 -i "$INDEX_URL"
-pip install huggingface-hub==1.9.2 -i "$INDEX_URL"
+pip install datasets==4.8.4 -i $INDEX_URL
+pip install tokenizers==0.22.2 -i $INDEX_URL
+pip install huggingface-hub==1.9.2 -i $INDEX_URL
 
-pip install regex==2026.4.4 -i "$INDEX_URL"
+pip install regex==2026.4.4 -i $INDEX_URL
 
 # ==========================================
 # 7. 验证
