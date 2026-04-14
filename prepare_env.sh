@@ -112,20 +112,29 @@ import deepspeed
 try:
     import causal_conv1d
     causal_ok = True
-except:
+    causal_error = None
+except Exception as e:
     causal_ok = False
+    causal_error = str(e)
 
 try:
     import fla
     fla_ok = True
-except:
+    fla_error = None
+except Exception as e:
     fla_ok = False
+    fla_error = str(e)
 
 print(f"PyTorch: {torch.__version__}, CUDA: {torch.version.cuda}")
+print(f"PyTorch ABI: {torch._C._GLIBCXX_USE_CXX11_ABI}")
 print(f"Transformers: {transformers.__version__}")
 print(f"DeepSpeed: {deepspeed.__version__}")
 print(f"causal-conv1d: {'✓' if causal_ok else '✗'}")
+if causal_error:
+    print(f"  错误: {causal_error}")
 print(f"flash-linear-attention: {'✓' if fla_ok else '✗'}")
+if fla_error:
+    print(f"  错误: {fla_error}")
 print(f"GPU 可用: {torch.cuda.is_available()}")
 PYEOF
 
