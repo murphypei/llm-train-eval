@@ -3,6 +3,7 @@
 .eval_venv
 __pycache__
 logs
+log
 output
 
 *.pyc
